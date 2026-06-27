@@ -204,12 +204,6 @@ function CapabilityTable({
   onEdit: (capability: AiCapability) => void
   onToggleStatus: (capability: AiCapability) => void
 }) {
-  if (loading) {
-    return <Skeleton className="m-4 h-56" />
-  }
-  if (data.list.length === 0) {
-    return <div className="p-8 text-center text-sm text-muted-foreground">暂无能力，请先创建能力索引。</div>
-  }
   return (
     <div className="flex flex-col gap-3 p-4">
       <Table>
@@ -225,28 +219,42 @@ function CapabilityTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {data.list.map((capability) => (
-            <TableRow key={capability.id}>
-              <TableCell className="font-medium">{capability.key}</TableCell>
-              <TableCell>{capability.name}</TableCell>
-              <TableCell>{CAPABILITY_TYPE_LABELS[capability.type]}</TableCell>
-              <TableCell>{capability.refId}</TableCell>
-              <TableCell>{RISK_LEVEL_LABELS[capability.riskLevel]}</TableCell>
-              <TableCell>
-                <StatusBadge status={capability.status} />
-              </TableCell>
-              <TableCell>
-                <div className="flex justify-end gap-2">
-                  <Button variant="outline" size="sm" onClick={() => onEdit(capability)}>
-                    编辑
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => onToggleStatus(capability)}>
-                    {capability.status === STATUS_ENABLE ? '禁用' : '启用'}
-                  </Button>
-                </div>
+          {loading ? (
+            <TableRow>
+              <TableCell colSpan={7}>
+                <Skeleton className="h-28" />
               </TableCell>
             </TableRow>
-          ))}
+          ) : data.list.length === 0 ? (
+            <TableRow>
+              <TableCell colSpan={7} className="h-32 text-center text-sm text-muted-foreground">
+                暂无能力，请先创建能力索引。
+              </TableCell>
+            </TableRow>
+          ) : (
+            data.list.map((capability) => (
+              <TableRow key={capability.id}>
+                <TableCell className="font-medium">{capability.key}</TableCell>
+                <TableCell>{capability.name}</TableCell>
+                <TableCell>{CAPABILITY_TYPE_LABELS[capability.type]}</TableCell>
+                <TableCell>{capability.refId}</TableCell>
+                <TableCell>{RISK_LEVEL_LABELS[capability.riskLevel]}</TableCell>
+                <TableCell>
+                  <StatusBadge status={capability.status} />
+                </TableCell>
+                <TableCell>
+                  <div className="flex justify-end gap-2">
+                    <Button variant="outline" size="sm" onClick={() => onEdit(capability)}>
+                      编辑
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => onToggleStatus(capability)}>
+                      {capability.status === STATUS_ENABLE ? '禁用' : '启用'}
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))
+          )}
         </TableBody>
       </Table>
       <p className="text-xs text-muted-foreground">共 {data.total} 条</p>

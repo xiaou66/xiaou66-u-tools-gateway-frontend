@@ -218,14 +218,6 @@ function ProjectTable({
   onBind: (project: AiProject) => void
   onToggleStatus: (project: AiProject) => void
 }) {
-  if (loading) {
-    return <Skeleton className="m-4 h-56" />
-  }
-
-  if (data.list.length === 0) {
-    return <div className="p-8 text-center text-sm text-muted-foreground">暂无项目，请先创建项目配置。</div>
-  }
-
   return (
     <div className="flex flex-col gap-3 p-4">
       <Table>
@@ -240,30 +232,44 @@ function ProjectTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {data.list.map((project) => (
-            <TableRow key={project.id}>
-              <TableCell className="font-medium">{project.key}</TableCell>
-              <TableCell>{project.name}</TableCell>
-              <TableCell>{project.displayName || '-'}</TableCell>
-              <TableCell>{project.defaultScenarioKey || '-'}</TableCell>
-              <TableCell>
-                <StatusBadge status={project.status} />
-              </TableCell>
-              <TableCell>
-                <div className="flex justify-end gap-2">
-                  <Button variant="outline" size="sm" onClick={() => onEdit(project)}>
-                    编辑
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => onBind(project)}>
-                    绑定场景
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => onToggleStatus(project)}>
-                    {project.status === STATUS_ENABLE ? '禁用' : '启用'}
-                  </Button>
-                </div>
+          {loading ? (
+            <TableRow>
+              <TableCell colSpan={6}>
+                <Skeleton className="h-28" />
               </TableCell>
             </TableRow>
-          ))}
+          ) : data.list.length === 0 ? (
+            <TableRow>
+              <TableCell colSpan={6} className="h-32 text-center text-sm text-muted-foreground">
+                暂无项目，请先创建项目配置。
+              </TableCell>
+            </TableRow>
+          ) : (
+            data.list.map((project) => (
+              <TableRow key={project.id}>
+                <TableCell className="font-medium">{project.key}</TableCell>
+                <TableCell>{project.name}</TableCell>
+                <TableCell>{project.displayName || '-'}</TableCell>
+                <TableCell>{project.defaultScenarioKey || '-'}</TableCell>
+                <TableCell>
+                  <StatusBadge status={project.status} />
+                </TableCell>
+                <TableCell>
+                  <div className="flex justify-end gap-2">
+                    <Button variant="outline" size="sm" onClick={() => onEdit(project)}>
+                      编辑
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => onBind(project)}>
+                      绑定场景
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => onToggleStatus(project)}>
+                      {project.status === STATUS_ENABLE ? '禁用' : '启用'}
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))
+          )}
         </TableBody>
       </Table>
       <p className="text-xs text-muted-foreground">共 {data.total} 条</p>

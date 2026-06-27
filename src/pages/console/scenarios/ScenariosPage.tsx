@@ -225,14 +225,6 @@ function ScenarioTable({
   onBind: (scenario: AiScenario) => void
   onToggleStatus: (scenario: AiScenario) => void
 }) {
-  if (loading) {
-    return <Skeleton className="m-4 h-56" />
-  }
-
-  if (data.list.length === 0) {
-    return <div className="p-8 text-center text-sm text-muted-foreground">暂无场景，请先创建任务场景。</div>
-  }
-
   return (
     <div className="flex flex-col gap-3 p-4">
       <Table>
@@ -247,30 +239,44 @@ function ScenarioTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {data.list.map((scenario) => (
-            <TableRow key={scenario.id}>
-              <TableCell className="font-medium">{scenario.key}</TableCell>
-              <TableCell>{scenario.name}</TableCell>
-              <TableCell>{scenario.defaultWorkflowKey || '-'}</TableCell>
-              <TableCell>{scenario.priority || 0}</TableCell>
-              <TableCell>
-                <StatusBadge status={scenario.status} />
-              </TableCell>
-              <TableCell>
-                <div className="flex justify-end gap-2">
-                  <Button variant="outline" size="sm" onClick={() => onEdit(scenario)}>
-                    编辑
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => onBind(scenario)}>
-                    绑定能力
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => onToggleStatus(scenario)}>
-                    {scenario.status === STATUS_ENABLE ? '禁用' : '启用'}
-                  </Button>
-                </div>
+          {loading ? (
+            <TableRow>
+              <TableCell colSpan={6}>
+                <Skeleton className="h-28" />
               </TableCell>
             </TableRow>
-          ))}
+          ) : data.list.length === 0 ? (
+            <TableRow>
+              <TableCell colSpan={6} className="h-32 text-center text-sm text-muted-foreground">
+                暂无场景，请先创建任务场景。
+              </TableCell>
+            </TableRow>
+          ) : (
+            data.list.map((scenario) => (
+              <TableRow key={scenario.id}>
+                <TableCell className="font-medium">{scenario.key}</TableCell>
+                <TableCell>{scenario.name}</TableCell>
+                <TableCell>{scenario.defaultWorkflowKey || '-'}</TableCell>
+                <TableCell>{scenario.priority || 0}</TableCell>
+                <TableCell>
+                  <StatusBadge status={scenario.status} />
+                </TableCell>
+                <TableCell>
+                  <div className="flex justify-end gap-2">
+                    <Button variant="outline" size="sm" onClick={() => onEdit(scenario)}>
+                      编辑
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => onBind(scenario)}>
+                      绑定能力
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => onToggleStatus(scenario)}>
+                      {scenario.status === STATUS_ENABLE ? '禁用' : '启用'}
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))
+          )}
         </TableBody>
       </Table>
       <p className="text-xs text-muted-foreground">共 {data.total} 条</p>
