@@ -1,8 +1,310 @@
 /**
- * Project 配置页面临时入口。
+ * Project 配置页面。
  *
- * 该文件先保证控制台路由可编译，完整列表和表单会在 Project 页面任务中替换。
+ * 该页面面向后台管理员维护项目元数据和默认场景。Project 不代表源码仓库，
+ * 只作为 Gateway 判断任务上下文的项目入口。
+ */
+import { useCallback, useEffect, useState } from 'react'
+import { Plus } from 'lucide-react'
+import { createProject, pageProjects, updateProject, updateProjectStatus } from '@/features/ai-config/api/projects'
+import { ResourcePageShell } from '@/features/ai-config/components/ResourcePageShell'
+import { StatusBadge } from '@/features/ai-config/components/StatusBadge'
+import { TagInput } from '@/features/ai-config/components/TagInput'
+import type { AiProject, AiProjectCreateRequest, CommonStatus } from '@/features/ai-config/types'
+import { STATUS_DISABLE, STATUS_ENABLE } from '@/features/ai-config/types'
+import { Button } from '@/shared/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/shared/components/ui/dialog'
+import { Input } from '@/shared/components/ui/input'
+import { Label } from '@/shared/components/ui/label'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select'
+import { Skeleton } from '@/shared/components/ui/skeleton'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/components/ui/table'
+import { Textarea } from '@/shared/components/ui/textarea'
+import type { PageResult } from '@/shared/api/types'
+
+const PAGE_SIZE = 10
+const ALL_STATUS = 'all'
+
+type ProjectForm = AiProjectCreateRequest & {
+  id?: number
+}
+
+const emptyForm: ProjectForm = {
+  key: '',
+  name: '',
+  displayName: '',
+  description: '',
+  defaultScenarioKey: '',
+  tagNames: [],
+  techStackNames: [],
+}
+
+/**
+ * 渲染 Project 配置页。
  */
 export function ProjectsPage() {
-  return <div className="p-6">Project 配置</div>
+  const [pageNo] = useState(1)
+  const [keyword, setKeyword] = useState('')
+  const [status, setStatus] = useState<CommonStatus | undefined>()
+  const [data, setData] = useState<PageResult<AiProject>>({ list: [], total: 0 })
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [form, setForm] = useState<ProjectForm>(emptyForm)
+
+  const loadData = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      setData(await pageProjects({ pageNo, pageSize: PAGE_SIZE, keyword: keyword || undefined, status }))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '加载 Project 失败')
+    } finally {
+      setLoading(false)
+    }
+  }, [keyword, pageNo, status])
+
+  useEffect(() => {
+    void loadData()
+  }, [loadData])
+
+  const openCreateDialog = () => {
+    setForm(emptyForm)
+    setDialogOpen(true)
+  }
+
+  const openEditDialog = (project: AiProject) => {
+    setForm({
+      id: project.id,
+      key: project.key,
+      name: project.name,
+      displayName: project.displayName || '',
+      description: project.description || '',
+      defaultScenarioKey: project.defaultScenarioKey || '',
+      tagNames: project.tagNames || [],
+      techStackNames: project.techStackNames || [],
+    })
+    setDialogOpen(true)
+  }
+
+  const submitForm = async () => {
+    if (form.id) {
+      await updateProject({ ...form, id: form.id })
+    } else {
+      await createProject(form)
+    }
+    setDialogOpen(false)
+    await loadData()
+  }
+
+  const toggleStatus = async (project: AiProject) => {
+    await updateProjectStatus({
+      id: project.id,
+      status: project.status === STATUS_ENABLE ? STATUS_DISABLE : STATUS_ENABLE,
+    })
+    await loadData()
+  }
+
+  return (
+    <ResourcePageShell
+      title="Project 配置"
+      description="维护项目元数据、默认场景、普通标签和技术栈标签。"
+      actions={
+        <Button onClick={openCreateDialog}>
+          <Plus data-icon="inline-start" />
+          创建 Project
+        </Button>
+      }
+    >
+      <ProjectToolbar
+        keyword={keyword}
+        status={status}
+        onKeywordChange={setKeyword}
+        onStatusChange={setStatus}
+        onSearch={loadData}
+      />
+      {error && <div className="border-t border-border px-4 py-3 text-sm text-destructive">{error}</div>}
+      <ProjectTable data={data} loading={loading} onEdit={openEditDialog} onToggleStatus={toggleStatus} />
+      <ProjectDialog open={dialogOpen} form={form} onOpenChange={setDialogOpen} onFormChange={setForm} onSubmit={submitForm} />
+    </ResourcePageShell>
+  )
+}
+
+function ProjectToolbar({
+  keyword,
+  status,
+  onKeywordChange,
+  onStatusChange,
+  onSearch,
+}: {
+  keyword: string
+  status?: CommonStatus
+  onKeywordChange: (value: string) => void
+  onStatusChange: (value?: CommonStatus) => void
+  onSearch: () => void
+}) {
+  return (
+    <div className="flex flex-col gap-3 border-b border-border p-4 md:flex-row md:items-center">
+      <Input value={keyword} onChange={(event) => onKeywordChange(event.target.value)} placeholder="按 key、名称或展示名称搜索" />
+      <Select value={status === undefined ? ALL_STATUS : String(status)} onValueChange={(value) => onStatusChange(parseStatus(value))}>
+        <SelectTrigger className="w-full md:w-36">
+          <SelectValue placeholder="状态" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            <SelectItem value={ALL_STATUS}>全部状态</SelectItem>
+            <SelectItem value={String(STATUS_ENABLE)}>启用</SelectItem>
+            <SelectItem value={String(STATUS_DISABLE)}>禁用</SelectItem>
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+      <Button variant="outline" onClick={onSearch}>
+        查询
+      </Button>
+    </div>
+  )
+}
+
+function ProjectTable({
+  data,
+  loading,
+  onEdit,
+  onToggleStatus,
+}: {
+  data: PageResult<AiProject>
+  loading: boolean
+  onEdit: (project: AiProject) => void
+  onToggleStatus: (project: AiProject) => void
+}) {
+  if (loading) {
+    return <Skeleton className="m-4 h-56" />
+  }
+
+  if (data.list.length === 0) {
+    return <div className="p-8 text-center text-sm text-muted-foreground">暂无 Project，请先创建项目配置。</div>
+  }
+
+  return (
+    <div className="flex flex-col gap-3 p-4">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>key</TableHead>
+            <TableHead>name</TableHead>
+            <TableHead>displayName</TableHead>
+            <TableHead>defaultScenarioKey</TableHead>
+            <TableHead>status</TableHead>
+            <TableHead className="text-right">操作</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {data.list.map((project) => (
+            <TableRow key={project.id}>
+              <TableCell className="font-medium">{project.key}</TableCell>
+              <TableCell>{project.name}</TableCell>
+              <TableCell>{project.displayName || '-'}</TableCell>
+              <TableCell>{project.defaultScenarioKey || '-'}</TableCell>
+              <TableCell>
+                <StatusBadge status={project.status} />
+              </TableCell>
+              <TableCell>
+                <div className="flex justify-end gap-2">
+                  <Button variant="outline" size="sm" onClick={() => onEdit(project)}>
+                    编辑
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => onToggleStatus(project)}>
+                    {project.status === STATUS_ENABLE ? '禁用' : '启用'}
+                  </Button>
+                </div>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      <p className="text-xs text-muted-foreground">共 {data.total} 条</p>
+    </div>
+  )
+}
+
+function ProjectDialog({
+  open,
+  form,
+  onOpenChange,
+  onFormChange,
+  onSubmit,
+}: {
+  open: boolean
+  form: ProjectForm
+  onOpenChange: (open: boolean) => void
+  onFormChange: (form: ProjectForm) => void
+  onSubmit: () => Promise<void>
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{form.id ? '编辑 Project' : '创建 Project'}</DialogTitle>
+          <DialogDescription>Project 只维护项目上下文元数据，不保存源码地址或本地路径。</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3 md:grid-cols-2">
+          <FormInput label="key" value={form.key} onChange={(key) => onFormChange({ ...form, key })} />
+          <FormInput label="name" value={form.name} onChange={(name) => onFormChange({ ...form, name })} />
+          <FormInput label="displayName" value={form.displayName || ''} onChange={(displayName) => onFormChange({ ...form, displayName })} />
+          <FormInput
+            label="defaultScenarioKey"
+            value={form.defaultScenarioKey || ''}
+            onChange={(defaultScenarioKey) => onFormChange({ ...form, defaultScenarioKey })}
+          />
+          <div className="flex flex-col gap-2 md:col-span-2">
+            <Label>description</Label>
+            <Textarea value={form.description || ''} onChange={(event) => onFormChange({ ...form, description: event.target.value })} />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label>普通标签</Label>
+            <TagInput value={form.tagNames} onChange={(tagNames) => onFormChange({ ...form, tagNames })} placeholder="回车或逗号添加" />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label>技术栈标签</Label>
+            <TagInput
+              value={form.techStackNames}
+              onChange={(techStackNames) => onFormChange({ ...form, techStackNames })}
+              placeholder="例如 Java, Spring Boot"
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            取消
+          </Button>
+          <Button onClick={() => void onSubmit()}>{form.id ? '保存' : '创建'}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function FormInput({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <Label>{label}</Label>
+      <Input value={value} onChange={(event) => onChange(event.target.value)} />
+    </div>
+  )
+}
+
+function parseStatus(value: string): CommonStatus | undefined {
+  if (value === String(STATUS_ENABLE)) {
+    return STATUS_ENABLE
+  }
+  if (value === String(STATUS_DISABLE)) {
+    return STATUS_DISABLE
+  }
+  return undefined
 }
