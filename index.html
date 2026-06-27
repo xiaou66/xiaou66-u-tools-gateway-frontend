@@ -1,10 +1,32 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>frontend</title>
+    <meta name="color-scheme" content="light dark" />
+    <title>AI Gateway 控制台</title>
+    <!--
+      刷新时浏览器会先绘制 HTML，再加载 Vite CSS 和 React。
+      这里提供首帧背景兜底，避免深色控制台在首次绘制时露出默认白底。
+    -->
+    <style>
+      html,
+      body,
+      #root {
+        min-height: 100%;
+        margin: 0;
+        background: #ffffff;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        html,
+        body,
+        #root {
+          background: #16171d;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
