@@ -91,7 +91,7 @@ export function ConsoleLayout() {
           </Button>
         </div>
       </aside>
-      <main className={cn('min-h-svh transition-[padding] duration-200', collapsed ? 'pl-16' : 'pl-64')}>
+      <main className={cn('min-h-svh bg-background transition-[padding] duration-200', collapsed ? 'pl-16' : 'pl-64')}>
         <Outlet />
       </main>
     </div>
