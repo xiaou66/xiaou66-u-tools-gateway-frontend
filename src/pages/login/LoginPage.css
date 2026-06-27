@@ -16,10 +16,10 @@
 
   min-height: 100svh;
   display: grid;
-  grid-template-columns: minmax(260px, 0.72fr) minmax(420px, 1.28fr);
+  grid-template-columns: minmax(260px, 0.9fr) minmax(360px, 1.1fr);
   align-items: center;
-  column-gap: clamp(64px, 10vw, 180px);
-  padding: clamp(32px, 8vw, 120px) clamp(32px, 13vw, 230px);
+  column-gap: clamp(48px, 7vw, 120px);
+  padding: clamp(28px, 6vw, 72px) clamp(28px, 9vw, 144px);
   background: var(--login-bg);
   color: var(--login-text);
 }
@@ -32,13 +32,13 @@
 .login-page__intro {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
   justify-self: start;
 }
 
 .login-page__brand-mark {
-  width: 48px;
-  height: 48px;
+  width: 40px;
+  height: 40px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -52,7 +52,7 @@
 .login-page__panel-kicker {
   margin: 0;
   color: var(--login-muted);
-  font-size: 18px;
+  font-size: 14px;
   font-weight: 650;
   line-height: 1.35;
   letter-spacing: 0;
@@ -62,7 +62,7 @@
   max-width: 620px;
   margin: 0;
   color: var(--login-text);
-  font-size: clamp(44px, 4vw, 64px);
+  font-size: clamp(34px, 3vw, 46px);
   font-weight: 700;
   line-height: 1.08;
   letter-spacing: 0;
@@ -72,21 +72,21 @@
   max-width: 560px;
   margin: 0;
   color: var(--login-muted);
-  font-size: 17px;
-  line-height: 1.7;
+  font-size: 14px;
+  line-height: 1.65;
 }
 
 .login-page__metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
   max-width: 680px;
-  margin: 20px 0 0;
+  margin: 12px 0 0;
 }
 
 .login-page__metrics div {
   min-width: 0;
-  padding: 16px;
+  padding: 12px;
   border: 1px solid var(--login-border);
   border-radius: 8px;
   background: #0f0f10;
@@ -94,38 +94,38 @@
 
 .login-page__metrics dt {
   color: var(--login-text);
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 650;
 }
 
 .login-page__metrics dd {
   margin: 6px 0 0;
   color: var(--login-muted);
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
 .login-page__panel {
-  width: min(100%, 640px);
+  width: min(100%, 460px);
   justify-self: end;
 }
 
 .login-page__panel-heading {
-  margin-bottom: 42px;
+  margin-bottom: 26px;
   text-align: left;
 }
 
 .login-page__panel h2 {
-  margin: 18px 0 0;
+  margin: 10px 0 0;
   color: var(--login-text);
-  font-size: clamp(42px, 4vw, 64px);
+  font-size: clamp(32px, 3vw, 44px);
   font-weight: 750;
   line-height: 1.04;
   letter-spacing: 0;
 }
 
 .login-page__alert {
-  margin-bottom: 24px;
+  margin-bottom: 18px;
   border-color: var(--login-border);
   background: #0f0f10;
   color: var(--login-text);
@@ -134,29 +134,29 @@
 
 .login-page__form {
   display: grid;
-  gap: 28px;
+  gap: 18px;
 }
 
 .login-page__field {
   display: grid;
-  gap: 12px;
+  gap: 8px;
   text-align: left;
 }
 
 .login-page__field label {
   color: var(--login-text);
-  font-size: 24px;
+  font-size: 14px;
   font-weight: 650;
   line-height: 1.2;
 }
 
 .login-page__field input {
-  height: 58px;
-  border-radius: 16px;
+  height: 42px;
+  border-radius: 10px;
   border-color: var(--login-border);
   background: var(--login-input-bg);
   color: var(--login-text);
-  font-size: 18px;
+  font-size: 14px;
   box-shadow: none;
 }
 
@@ -174,12 +174,12 @@
 
 .login-page__submit {
   width: 100%;
-  height: 62px;
-  margin-top: 8px;
-  border-radius: 14px;
+  height: 44px;
+  margin-top: 4px;
+  border-radius: 10px;
   background: var(--login-button-bg);
   color: var(--login-button-text);
-  font-size: 22px;
+  font-size: 15px;
   font-weight: 650;
 }
 
@@ -194,23 +194,23 @@
 @media (max-width: 900px) {
   .login-page {
     grid-template-columns: 1fr;
-    row-gap: 56px;
+    row-gap: 36px;
     align-content: center;
-    padding: 48px 24px;
+    padding: 32px 20px;
   }
 
   .login-page__intro,
   .login-page__panel {
-    width: min(100%, 560px);
+    width: min(100%, 460px);
     justify-self: center;
   }
 
   .login-page h1 {
-    font-size: 42px;
+    font-size: 34px;
   }
 
   .login-page__panel h2 {
-    font-size: 42px;
+    font-size: 34px;
   }
 
   .login-page__summary {
@@ -223,6 +223,6 @@
   }
 
   .login-page__field label {
-    font-size: 20px;
+    font-size: 14px;
   }
 }
