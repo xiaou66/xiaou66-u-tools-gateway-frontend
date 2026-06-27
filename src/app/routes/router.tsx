@@ -4,7 +4,13 @@
  * 路由配置集中在 app 层，负责把浏览器 URL 映射到 pages 页面组件。
  * 页面组件仍保持在 pages 目录，避免路由配置与页面实现互相混杂。
  */
-import { createBrowserRouter } from 'react-router'
+import { Navigate, createBrowserRouter } from 'react-router'
+import { ConsoleLayout } from '@/pages/console/ConsoleLayout'
+import { CapabilitiesPage } from '@/pages/console/capabilities/CapabilitiesPage'
+import { PrepareContextPage } from '@/pages/console/prepare/PrepareContextPage'
+import { ProjectsPage } from '@/pages/console/projects/ProjectsPage'
+import { ScenariosPage } from '@/pages/console/scenarios/ScenariosPage'
+import { SkillsPage } from '@/pages/console/skills/SkillsPage'
 import { LoginPage } from '@/pages/login/LoginPage'
 import { NotFoundPage } from '@/pages/not-found/NotFoundPage'
 
@@ -16,7 +22,23 @@ import { NotFoundPage } from '@/pages/not-found/NotFoundPage'
 export const router = createBrowserRouter([
   {
     path: '/',
+    element: <Navigate to="/console/projects" replace />,
+  },
+  {
+    path: '/login',
     element: <LoginPage />,
+  },
+  {
+    path: '/console',
+    element: <ConsoleLayout />,
+    children: [
+      { index: true, element: <Navigate to="/console/projects" replace /> },
+      { path: 'projects', element: <ProjectsPage /> },
+      { path: 'scenarios', element: <ScenariosPage /> },
+      { path: 'skills', element: <SkillsPage /> },
+      { path: 'capabilities', element: <CapabilitiesPage /> },
+      { path: 'prepare', element: <PrepareContextPage /> },
+    ],
   },
   {
     path: '*',

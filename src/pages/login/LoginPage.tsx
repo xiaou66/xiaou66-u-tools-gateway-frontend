@@ -2,16 +2,18 @@
  * AI 网关管理后台登录页。
  *
  * 该页面作为系统访问入口，负责呈现登录表单、执行前端边界校验，并为后续
- * 接入真实认证接口保留稳定调用边界。当前实现不持有全局会话状态，也不
- * 触发未实现的控制台路由跳转，避免在后端能力缺失时扩大页面职责。
+ * 接入真实认证接口保留稳定调用边界。当前实现使用开发态 token 完成控制台
+ * 路由联通，真实认证接入时只需要替换登录请求。
  */
 import type { ChangeEvent, FormEvent } from 'react'
 import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { ShieldCheck } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
+import { setToken } from '@/shared/api/token'
 import './LoginPage.css'
 
 const USERNAME_MIN_LENGTH = 3
@@ -108,6 +110,7 @@ function MetricItem({ title, description }: { title: string; description: string
  * 与跳转策略保留给后续业务层接入，避免静态前端提前固化后端协议。
  */
 function LoginFormPanel() {
+  const navigate = useNavigate()
   const [form, setForm] = useState<LoginForm>({ username: '', password: '' })
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [formMessage, setFormMessage] = useState('')
@@ -136,8 +139,10 @@ function LoginFormPanel() {
         return
       }
 
+      setToken('dev-token')
       setIsLoginSuccessful(true)
       setFormMessage('登录成功，正在进入控制台。')
+      navigate('/console/projects')
     } catch {
       setFormMessage('登录服务暂时不可用，请稍后重试。')
     } finally {
