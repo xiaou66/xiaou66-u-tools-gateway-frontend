@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { createProject, pageProjects, updateProject, updateProjectStatus } from '@/features/ai-config/api/projects'
+import { bindProjectScenario, unbindProjectScenario } from '@/features/ai-config/api/relations'
 import { ResourcePageShell } from '@/features/ai-config/components/ResourcePageShell'
 import { StatusBadge } from '@/features/ai-config/components/StatusBadge'
 import { TagInput } from '@/features/ai-config/components/TagInput'
@@ -58,6 +59,8 @@ export function ProjectsPage() {
   const [error, setError] = useState('')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [form, setForm] = useState<ProjectForm>(emptyForm)
+  const [bindTarget, setBindTarget] = useState<AiProject | null>(null)
+  const [bindScenarioId, setBindScenarioId] = useState('')
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -112,6 +115,24 @@ export function ProjectsPage() {
     await loadData()
   }
 
+  const submitBind = async () => {
+    if (!bindTarget || !bindScenarioId) {
+      return
+    }
+    await bindProjectScenario({ projectId: bindTarget.id, scenarioId: Number(bindScenarioId) })
+    setBindTarget(null)
+    setBindScenarioId('')
+  }
+
+  const submitUnbind = async () => {
+    if (!bindTarget || !bindScenarioId) {
+      return
+    }
+    await unbindProjectScenario({ projectId: bindTarget.id, scenarioId: Number(bindScenarioId) })
+    setBindTarget(null)
+    setBindScenarioId('')
+  }
+
   return (
     <ResourcePageShell
       title="Project 配置"
@@ -131,8 +152,20 @@ export function ProjectsPage() {
         onSearch={loadData}
       />
       {error && <div className="border-t border-border px-4 py-3 text-sm text-destructive">{error}</div>}
-      <ProjectTable data={data} loading={loading} onEdit={openEditDialog} onToggleStatus={toggleStatus} />
+      <ProjectTable data={data} loading={loading} onEdit={openEditDialog} onBind={setBindTarget} onToggleStatus={toggleStatus} />
       <ProjectDialog open={dialogOpen} form={form} onOpenChange={setDialogOpen} onFormChange={setForm} onSubmit={submitForm} />
+      <ProjectBindDialog
+        project={bindTarget}
+        scenarioId={bindScenarioId}
+        onScenarioIdChange={setBindScenarioId}
+        onOpenChange={(open) => {
+          if (!open) {
+            setBindTarget(null)
+          }
+        }}
+        onBind={submitBind}
+        onUnbind={submitUnbind}
+      />
     </ResourcePageShell>
   )
 }
@@ -176,11 +209,13 @@ function ProjectTable({
   data,
   loading,
   onEdit,
+  onBind,
   onToggleStatus,
 }: {
   data: PageResult<AiProject>
   loading: boolean
   onEdit: (project: AiProject) => void
+  onBind: (project: AiProject) => void
   onToggleStatus: (project: AiProject) => void
 }) {
   if (loading) {
@@ -219,6 +254,9 @@ function ProjectTable({
                   <Button variant="outline" size="sm" onClick={() => onEdit(project)}>
                     编辑
                   </Button>
+                  <Button variant="outline" size="sm" onClick={() => onBind(project)}>
+                    绑定场景
+                  </Button>
                   <Button variant="ghost" size="sm" onClick={() => onToggleStatus(project)}>
                     {project.status === STATUS_ENABLE ? '禁用' : '启用'}
                   </Button>
@@ -230,6 +268,43 @@ function ProjectTable({
       </Table>
       <p className="text-xs text-muted-foreground">共 {data.total} 条</p>
     </div>
+  )
+}
+
+function ProjectBindDialog({
+  project,
+  scenarioId,
+  onScenarioIdChange,
+  onOpenChange,
+  onBind,
+  onUnbind,
+}: {
+  project: AiProject | null
+  scenarioId: string
+  onScenarioIdChange: (value: string) => void
+  onOpenChange: (open: boolean) => void
+  onBind: () => Promise<void>
+  onUnbind: () => Promise<void>
+}) {
+  return (
+    <Dialog open={Boolean(project)} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>绑定场景</DialogTitle>
+          <DialogDescription>绑定关系只控制 Project 可用 Scenario 范围，不覆盖场景内部配置。</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3">
+          <FormInput label="projectId" value={project ? String(project.id) : ''} onChange={() => undefined} />
+          <FormInput label="scenarioId" type="number" value={scenarioId} onChange={onScenarioIdChange} />
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => void onUnbind()}>
+            解绑
+          </Button>
+          <Button onClick={() => void onBind()}>绑定</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -290,11 +365,21 @@ function ProjectDialog({
   )
 }
 
-function FormInput({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+function FormInput({
+  label,
+  type = 'text',
+  value,
+  onChange,
+}: {
+  label: string
+  type?: string
+  value: string
+  onChange: (value: string) => void
+}) {
   return (
     <div className="flex flex-col gap-2">
       <Label>{label}</Label>
-      <Input value={value} onChange={(event) => onChange(event.target.value)} />
+      <Input type={type} value={value} onChange={(event) => onChange(event.target.value)} readOnly={label === 'projectId'} />
     </div>
   )
 }

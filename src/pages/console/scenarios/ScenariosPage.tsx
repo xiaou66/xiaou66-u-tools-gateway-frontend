@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { Plus } from 'lucide-react'
+import { bindScenarioCapability, unbindScenarioCapability } from '@/features/ai-config/api/relations'
 import { createScenario, pageScenarios, updateScenario, updateScenarioStatus } from '@/features/ai-config/api/scenarios'
 import { ResourcePageShell } from '@/features/ai-config/components/ResourcePageShell'
 import { StatusBadge } from '@/features/ai-config/components/StatusBadge'
@@ -58,6 +59,9 @@ export function ScenariosPage() {
   const [error, setError] = useState('')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [form, setForm] = useState<ScenarioForm>(emptyForm)
+  const [bindTarget, setBindTarget] = useState<AiScenario | null>(null)
+  const [bindCapabilityId, setBindCapabilityId] = useState('')
+  const [bindPriority, setBindPriority] = useState('0')
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -112,6 +116,28 @@ export function ScenariosPage() {
     await loadData()
   }
 
+  const submitBind = async () => {
+    if (!bindTarget || !bindCapabilityId) {
+      return
+    }
+    await bindScenarioCapability({
+      scenarioId: bindTarget.id,
+      capabilityId: Number(bindCapabilityId),
+      priority: Number(bindPriority || 0),
+    })
+    setBindTarget(null)
+    setBindCapabilityId('')
+  }
+
+  const submitUnbind = async () => {
+    if (!bindTarget || !bindCapabilityId) {
+      return
+    }
+    await unbindScenarioCapability({ scenarioId: bindTarget.id, capabilityId: Number(bindCapabilityId) })
+    setBindTarget(null)
+    setBindCapabilityId('')
+  }
+
   return (
     <ResourcePageShell
       title="Scenario 配置"
@@ -131,8 +157,22 @@ export function ScenariosPage() {
         onSearch={loadData}
       />
       {error && <div className="border-t border-border px-4 py-3 text-sm text-destructive">{error}</div>}
-      <ScenarioTable data={data} loading={loading} onEdit={openEditDialog} onToggleStatus={toggleStatus} />
+      <ScenarioTable data={data} loading={loading} onEdit={openEditDialog} onBind={setBindTarget} onToggleStatus={toggleStatus} />
       <ScenarioDialog open={dialogOpen} form={form} onOpenChange={setDialogOpen} onFormChange={setForm} onSubmit={submitForm} />
+      <ScenarioBindDialog
+        scenario={bindTarget}
+        capabilityId={bindCapabilityId}
+        priority={bindPriority}
+        onCapabilityIdChange={setBindCapabilityId}
+        onPriorityChange={setBindPriority}
+        onOpenChange={(open) => {
+          if (!open) {
+            setBindTarget(null)
+          }
+        }}
+        onBind={submitBind}
+        onUnbind={submitUnbind}
+      />
     </ResourcePageShell>
   )
 }
@@ -176,11 +216,13 @@ function ScenarioTable({
   data,
   loading,
   onEdit,
+  onBind,
   onToggleStatus,
 }: {
   data: PageResult<AiScenario>
   loading: boolean
   onEdit: (scenario: AiScenario) => void
+  onBind: (scenario: AiScenario) => void
   onToggleStatus: (scenario: AiScenario) => void
 }) {
   if (loading) {
@@ -219,6 +261,9 @@ function ScenarioTable({
                   <Button variant="outline" size="sm" onClick={() => onEdit(scenario)}>
                     编辑
                   </Button>
+                  <Button variant="outline" size="sm" onClick={() => onBind(scenario)}>
+                    绑定能力
+                  </Button>
                   <Button variant="ghost" size="sm" onClick={() => onToggleStatus(scenario)}>
                     {scenario.status === STATUS_ENABLE ? '禁用' : '启用'}
                   </Button>
@@ -230,6 +275,48 @@ function ScenarioTable({
       </Table>
       <p className="text-xs text-muted-foreground">共 {data.total} 条</p>
     </div>
+  )
+}
+
+function ScenarioBindDialog({
+  scenario,
+  capabilityId,
+  priority,
+  onCapabilityIdChange,
+  onPriorityChange,
+  onOpenChange,
+  onBind,
+  onUnbind,
+}: {
+  scenario: AiScenario | null
+  capabilityId: string
+  priority: string
+  onCapabilityIdChange: (value: string) => void
+  onPriorityChange: (value: string) => void
+  onOpenChange: (open: boolean) => void
+  onBind: () => Promise<void>
+  onUnbind: () => Promise<void>
+}) {
+  return (
+    <Dialog open={Boolean(scenario)} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>绑定能力</DialogTitle>
+          <DialogDescription>绑定关系按 priority 返回能力，禁用和高风险能力仍由后端过滤。</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3">
+          <FormInput label="scenarioId" value={scenario ? String(scenario.id) : ''} onChange={() => undefined} />
+          <FormInput label="capabilityId" type="number" value={capabilityId} onChange={onCapabilityIdChange} />
+          <FormInput label="priority" type="number" value={priority} onChange={onPriorityChange} />
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => void onUnbind()}>
+            解绑
+          </Button>
+          <Button onClick={() => void onBind()}>绑定</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
