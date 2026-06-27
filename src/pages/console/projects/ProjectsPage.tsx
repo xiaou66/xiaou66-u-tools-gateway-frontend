@@ -68,7 +68,7 @@ export function ProjectsPage() {
     try {
       setData(await pageProjects({ pageNo, pageSize: PAGE_SIZE, keyword: keyword || undefined, status }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : '加载 Project 失败')
+      setError(err instanceof Error ? err.message : '加载项目失败')
     } finally {
       setLoading(false)
     }
@@ -135,12 +135,12 @@ export function ProjectsPage() {
 
   return (
     <ResourcePageShell
-      title="Project 配置"
+      title="项目配置"
       description="维护项目元数据、默认场景、普通标签和技术栈标签。"
       actions={
         <Button onClick={openCreateDialog}>
           <Plus data-icon="inline-start" />
-          创建 Project
+          创建项目
         </Button>
       }
     >
@@ -185,7 +185,7 @@ function ProjectToolbar({
 }) {
   return (
     <div className="flex flex-col gap-3 border-b border-border p-4 md:flex-row md:items-center">
-      <Input value={keyword} onChange={(event) => onKeywordChange(event.target.value)} placeholder="按 key、名称或展示名称搜索" />
+      <Input value={keyword} onChange={(event) => onKeywordChange(event.target.value)} placeholder="按标识、名称或展示名称搜索" />
       <Select value={status === undefined ? ALL_STATUS : String(status)} onValueChange={(value) => onStatusChange(parseStatus(value))}>
         <SelectTrigger className="w-full md:w-36">
           <SelectValue placeholder="状态" />
@@ -223,7 +223,7 @@ function ProjectTable({
   }
 
   if (data.list.length === 0) {
-    return <div className="p-8 text-center text-sm text-muted-foreground">暂无 Project，请先创建项目配置。</div>
+    return <div className="p-8 text-center text-sm text-muted-foreground">暂无项目，请先创建项目配置。</div>
   }
 
   return (
@@ -231,11 +231,11 @@ function ProjectTable({
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>key</TableHead>
-            <TableHead>name</TableHead>
-            <TableHead>displayName</TableHead>
-            <TableHead>defaultScenarioKey</TableHead>
-            <TableHead>status</TableHead>
+            <TableHead>项目标识</TableHead>
+            <TableHead>项目名称</TableHead>
+            <TableHead>展示名称</TableHead>
+            <TableHead>默认场景标识</TableHead>
+            <TableHead>状态</TableHead>
             <TableHead className="text-right">操作</TableHead>
           </TableRow>
         </TableHeader>
@@ -291,11 +291,11 @@ function ProjectBindDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>绑定场景</DialogTitle>
-          <DialogDescription>绑定关系只控制 Project 可用 Scenario 范围，不覆盖场景内部配置。</DialogDescription>
+          <DialogDescription>绑定关系只控制项目可用场景范围，不覆盖场景内部配置。</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3">
-          <FormInput label="projectId" value={project ? String(project.id) : ''} onChange={() => undefined} />
-          <FormInput label="scenarioId" type="number" value={scenarioId} onChange={onScenarioIdChange} />
+          <FormInput label="项目 ID" value={project ? String(project.id) : ''} onChange={() => undefined} />
+          <FormInput label="场景 ID" type="number" value={scenarioId} onChange={onScenarioIdChange} />
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => void onUnbind()}>
@@ -325,20 +325,20 @@ function ProjectDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{form.id ? '编辑 Project' : '创建 Project'}</DialogTitle>
-          <DialogDescription>Project 只维护项目上下文元数据，不保存源码地址或本地路径。</DialogDescription>
+          <DialogTitle>{form.id ? '编辑项目' : '创建项目'}</DialogTitle>
+          <DialogDescription>项目只维护上下文元数据，不保存源码地址或本地路径。</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 md:grid-cols-2">
-          <FormInput label="key" value={form.key} onChange={(key) => onFormChange({ ...form, key })} />
-          <FormInput label="name" value={form.name} onChange={(name) => onFormChange({ ...form, name })} />
-          <FormInput label="displayName" value={form.displayName || ''} onChange={(displayName) => onFormChange({ ...form, displayName })} />
+          <FormInput label="项目标识" value={form.key} onChange={(key) => onFormChange({ ...form, key })} />
+          <FormInput label="项目名称" value={form.name} onChange={(name) => onFormChange({ ...form, name })} />
+          <FormInput label="展示名称" value={form.displayName || ''} onChange={(displayName) => onFormChange({ ...form, displayName })} />
           <FormInput
-            label="defaultScenarioKey"
+            label="默认场景标识"
             value={form.defaultScenarioKey || ''}
             onChange={(defaultScenarioKey) => onFormChange({ ...form, defaultScenarioKey })}
           />
           <div className="flex flex-col gap-2 md:col-span-2">
-            <Label>description</Label>
+            <Label>项目说明</Label>
             <Textarea value={form.description || ''} onChange={(event) => onFormChange({ ...form, description: event.target.value })} />
           </div>
           <div className="flex flex-col gap-2">
@@ -379,7 +379,7 @@ function FormInput({
   return (
     <div className="flex flex-col gap-2">
       <Label>{label}</Label>
-      <Input type={type} value={value} onChange={(event) => onChange(event.target.value)} readOnly={label === 'projectId'} />
+      <Input type={type} value={value} onChange={(event) => onChange(event.target.value)} readOnly={label === '项目 ID'} />
     </div>
   )
 }

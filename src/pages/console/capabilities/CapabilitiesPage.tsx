@@ -31,6 +31,19 @@ import type { PageResult } from '@/shared/api/types'
 const PAGE_SIZE = 10
 const ALL_VALUE = 'all'
 
+const CAPABILITY_TYPE_LABELS: Record<CapabilityType, string> = {
+  SKILL: '技能',
+  WORKFLOW_SKILL: '工作流技能',
+  HTTP_TOOL: 'HTTP 工具',
+}
+
+const RISK_LEVEL_LABELS: Record<RiskLevel, string> = {
+  low: '低',
+  medium: '中',
+  high: '高',
+  critical: '严重',
+}
+
 type CapabilityForm = AiCapabilityCreateRequest & {
   id?: number
 }
@@ -67,7 +80,7 @@ export function CapabilitiesPage() {
     try {
       setData(await pageCapabilities({ pageNo, pageSize: PAGE_SIZE, keyword: keyword || undefined, type, riskLevel, status }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : '加载 Capability 失败')
+      setError(err instanceof Error ? err.message : '加载能力失败')
     } finally {
       setLoading(false)
     }
@@ -102,7 +115,7 @@ export function CapabilitiesPage() {
 
   return (
     <ResourcePageShell
-      title="Capability 配置"
+      title="能力配置"
       description="维护统一能力索引、引用对象和风险等级。"
       actions={
         <Button
@@ -112,7 +125,7 @@ export function CapabilitiesPage() {
           }}
         >
           <Plus data-icon="inline-start" />
-          创建 Capability
+          创建能力
         </Button>
       }
     >
@@ -157,9 +170,21 @@ function CapabilityToolbar({
 }) {
   return (
     <div className="flex flex-col gap-3 border-b border-border p-4 md:flex-row md:items-center">
-      <Input value={keyword} onChange={(event) => onKeywordChange(event.target.value)} placeholder="按 key 或名称搜索" />
-      <OptionSelect value={type} allLabel="全部类型" options={CAPABILITY_TYPES} onChange={(value) => onTypeChange(value as CapabilityType | undefined)} />
-      <OptionSelect value={riskLevel} allLabel="全部风险" options={RISK_LEVELS} onChange={(value) => onRiskLevelChange(value as RiskLevel | undefined)} />
+      <Input value={keyword} onChange={(event) => onKeywordChange(event.target.value)} placeholder="按标识或名称搜索" />
+      <OptionSelect
+        value={type}
+        allLabel="全部类型"
+        options={CAPABILITY_TYPES}
+        getLabel={(value) => CAPABILITY_TYPE_LABELS[value]}
+        onChange={(value) => onTypeChange(value as CapabilityType | undefined)}
+      />
+      <OptionSelect
+        value={riskLevel}
+        allLabel="全部风险"
+        options={RISK_LEVELS}
+        getLabel={(value) => RISK_LEVEL_LABELS[value]}
+        onChange={(value) => onRiskLevelChange(value as RiskLevel | undefined)}
+      />
       <StatusSelect value={status} onChange={onStatusChange} />
       <Button variant="outline" onClick={onSearch}>
         查询
@@ -183,19 +208,19 @@ function CapabilityTable({
     return <Skeleton className="m-4 h-56" />
   }
   if (data.list.length === 0) {
-    return <div className="p-8 text-center text-sm text-muted-foreground">暂无 Capability，请先创建能力索引。</div>
+    return <div className="p-8 text-center text-sm text-muted-foreground">暂无能力，请先创建能力索引。</div>
   }
   return (
     <div className="flex flex-col gap-3 p-4">
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>key</TableHead>
-            <TableHead>name</TableHead>
-            <TableHead>type</TableHead>
-            <TableHead>refId</TableHead>
-            <TableHead>riskLevel</TableHead>
-            <TableHead>status</TableHead>
+            <TableHead>能力标识</TableHead>
+            <TableHead>能力名称</TableHead>
+            <TableHead>类型</TableHead>
+            <TableHead>引用 ID</TableHead>
+            <TableHead>风险等级</TableHead>
+            <TableHead>状态</TableHead>
             <TableHead className="text-right">操作</TableHead>
           </TableRow>
         </TableHeader>
@@ -204,9 +229,9 @@ function CapabilityTable({
             <TableRow key={capability.id}>
               <TableCell className="font-medium">{capability.key}</TableCell>
               <TableCell>{capability.name}</TableCell>
-              <TableCell>{capability.type}</TableCell>
+              <TableCell>{CAPABILITY_TYPE_LABELS[capability.type]}</TableCell>
               <TableCell>{capability.refId}</TableCell>
-              <TableCell>{capability.riskLevel}</TableCell>
+              <TableCell>{RISK_LEVEL_LABELS[capability.riskLevel]}</TableCell>
               <TableCell>
                 <StatusBadge status={capability.status} />
               </TableCell>
@@ -246,27 +271,27 @@ function CapabilityDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>{form.id ? '编辑 Capability' : '创建 Capability'}</DialogTitle>
-          <DialogDescription>Capability 只维护能力索引和风险信息，HTTP Tool 第一版不在前端执行。</DialogDescription>
+          <DialogTitle>{form.id ? '编辑能力' : '创建能力'}</DialogTitle>
+          <DialogDescription>能力只维护索引和风险信息，HTTP Tool 第一版不在前端执行。</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 md:grid-cols-2">
-          <FormInput label="key" value={form.key} onChange={(key) => onFormChange({ ...form, key })} />
-          <FormInput label="name" value={form.name} onChange={(name) => onFormChange({ ...form, name })} />
+          <FormInput label="能力标识" value={form.key} onChange={(key) => onFormChange({ ...form, key })} />
+          <FormInput label="能力名称" value={form.name} onChange={(name) => onFormChange({ ...form, name })} />
           <OptionField
-            label="type"
+            label="类型"
             value={form.type}
             options={CAPABILITY_TYPES}
             onChange={(type) => onFormChange({ ...form, type: type as CapabilityType })}
           />
-          <FormInput label="refId" type="number" value={String(form.refId)} onChange={(refId) => onFormChange({ ...form, refId: Number(refId) })} />
+          <FormInput label="引用 ID" type="number" value={String(form.refId)} onChange={(refId) => onFormChange({ ...form, refId: Number(refId) })} />
           <OptionField
-            label="riskLevel"
+            label="风险等级"
             value={form.riskLevel}
             options={RISK_LEVELS}
             onChange={(riskLevel) => onFormChange({ ...form, riskLevel: riskLevel as RiskLevel })}
           />
           <div className="flex flex-col gap-2 md:col-span-2">
-            <Label>description</Label>
+            <Label>能力说明</Label>
             <Textarea value={form.description || ''} onChange={(event) => onFormChange({ ...form, description: event.target.value })} />
           </div>
           <TagFields form={form} onFormChange={onFormChange} />
@@ -330,7 +355,7 @@ function OptionField<T extends string>({
   return (
     <div className="flex flex-col gap-2">
       <Label>{label}</Label>
-      <OptionSelect value={value} options={options} onChange={(nextValue) => nextValue && onChange(nextValue)} />
+      <OptionSelect value={value} options={options} getLabel={getCapabilityOptionLabel} onChange={(nextValue) => nextValue && onChange(nextValue)} />
     </div>
   )
 }
@@ -339,11 +364,13 @@ function OptionSelect<T extends string>({
   value,
   options,
   allLabel,
+  getLabel,
   onChange,
 }: {
   value?: T
   options: readonly T[]
   allLabel?: string
+  getLabel?: (value: T) => string
   onChange: (value?: T) => void
 }) {
   return (
@@ -356,13 +383,17 @@ function OptionSelect<T extends string>({
           {allLabel && <SelectItem value={ALL_VALUE}>{allLabel}</SelectItem>}
           {options.map((option) => (
             <SelectItem key={option} value={option}>
-              {option}
+              {getLabel ? getLabel(option) : option}
             </SelectItem>
           ))}
         </SelectGroup>
       </SelectContent>
     </Select>
   )
+}
+
+function getCapabilityOptionLabel(value: string): string {
+  return CAPABILITY_TYPE_LABELS[value as CapabilityType] || RISK_LEVEL_LABELS[value as RiskLevel] || value
 }
 
 function StatusSelect({ value, onChange }: { value?: CommonStatus; onChange: (value?: CommonStatus) => void }) {

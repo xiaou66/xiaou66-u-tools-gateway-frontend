@@ -25,6 +25,21 @@ import type { PageResult } from '@/shared/api/types'
 const PAGE_SIZE = 10
 const ALL_VALUE = 'all'
 
+const SKILL_TYPE_LABELS: Record<SkillType, string> = {
+  PROMPT: '提示词',
+  SOP: '操作规范',
+  WORKFLOW: '工作流',
+  KNOWLEDGE: '知识库',
+  CLIENT_INSTRUCTION: '客户端指令',
+}
+
+const CONTENT_FORMAT_LABELS: Record<ContentFormat, string> = {
+  MARKDOWN: 'Markdown',
+  YAML: 'YAML',
+  JSON: 'JSON',
+  TEXT: '纯文本',
+}
+
 type SkillForm = AiSkillCreateRequest & {
   id?: number
 }
@@ -60,7 +75,7 @@ export function SkillsPage() {
     try {
       setData(await pageSkills({ pageNo, pageSize: PAGE_SIZE, keyword: keyword || undefined, type, status }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : '加载 Skill 失败')
+      setError(err instanceof Error ? err.message : '加载技能失败')
     } finally {
       setLoading(false)
     }
@@ -92,7 +107,7 @@ export function SkillsPage() {
 
   return (
     <ResourcePageShell
-      title="Skill 配置"
+      title="技能配置"
       description="维护可返回给客户端阅读的提示词、SOP、工作流和知识内容。"
       actions={
         <Button
@@ -102,7 +117,7 @@ export function SkillsPage() {
           }}
         >
           <Plus data-icon="inline-start" />
-          创建 Skill
+          创建技能
         </Button>
       }
     >
@@ -141,7 +156,7 @@ function SkillToolbar({
 }) {
   return (
     <div className="flex flex-col gap-3 border-b border-border p-4 md:flex-row md:items-center">
-      <Input value={keyword} onChange={(event) => onKeywordChange(event.target.value)} placeholder="按 key 或名称搜索" />
+      <Input value={keyword} onChange={(event) => onKeywordChange(event.target.value)} placeholder="按标识或名称搜索" />
       <OptionSelect value={type} allLabel="全部类型" options={SKILL_TYPES} onChange={(value) => onTypeChange(value as SkillType | undefined)} />
       <StatusSelect value={status} onChange={onStatusChange} />
       <Button variant="outline" onClick={onSearch}>
@@ -166,19 +181,19 @@ function SkillTable({
     return <Skeleton className="m-4 h-56" />
   }
   if (data.list.length === 0) {
-    return <div className="p-8 text-center text-sm text-muted-foreground">暂无 Skill，请先创建内容配置。</div>
+    return <div className="p-8 text-center text-sm text-muted-foreground">暂无技能，请先创建内容配置。</div>
   }
   return (
     <div className="flex flex-col gap-3 p-4">
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>key</TableHead>
-            <TableHead>name</TableHead>
-            <TableHead>type</TableHead>
-            <TableHead>version</TableHead>
-            <TableHead>contentFormat</TableHead>
-            <TableHead>status</TableHead>
+            <TableHead>技能标识</TableHead>
+            <TableHead>技能名称</TableHead>
+            <TableHead>类型</TableHead>
+            <TableHead>版本</TableHead>
+            <TableHead>内容格式</TableHead>
+            <TableHead>状态</TableHead>
             <TableHead className="text-right">操作</TableHead>
           </TableRow>
         </TableHeader>
@@ -187,9 +202,9 @@ function SkillTable({
             <TableRow key={skill.id}>
               <TableCell className="font-medium">{skill.key}</TableCell>
               <TableCell>{skill.name}</TableCell>
-              <TableCell>{skill.type}</TableCell>
+              <TableCell>{SKILL_TYPE_LABELS[skill.type]}</TableCell>
               <TableCell>{skill.version}</TableCell>
-              <TableCell>{skill.contentFormat}</TableCell>
+              <TableCell>{CONTENT_FORMAT_LABELS[skill.contentFormat]}</TableCell>
               <TableCell>
                 <StatusBadge status={skill.status} />
               </TableCell>
@@ -229,22 +244,22 @@ function SkillDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>{form.id ? '编辑 Skill' : '创建 Skill'}</DialogTitle>
-          <DialogDescription>Skill 内容会返回给客户端阅读，避免在这里配置可执行外部调用。</DialogDescription>
+          <DialogTitle>{form.id ? '编辑技能' : '创建技能'}</DialogTitle>
+          <DialogDescription>技能内容会返回给客户端阅读，避免在这里配置可执行外部调用。</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 md:grid-cols-2">
-          <FormInput label="key" value={form.key} onChange={(key) => onFormChange({ ...form, key })} />
-          <FormInput label="name" value={form.name} onChange={(name) => onFormChange({ ...form, name })} />
-          <OptionField label="type" value={form.type} options={SKILL_TYPES} onChange={(type) => onFormChange({ ...form, type: type as SkillType })} />
-          <FormInput label="version" value={form.version} onChange={(version) => onFormChange({ ...form, version })} />
+          <FormInput label="技能标识" value={form.key} onChange={(key) => onFormChange({ ...form, key })} />
+          <FormInput label="技能名称" value={form.name} onChange={(name) => onFormChange({ ...form, name })} />
+          <OptionField label="类型" value={form.type} options={SKILL_TYPES} onChange={(type) => onFormChange({ ...form, type: type as SkillType })} />
+          <FormInput label="版本" value={form.version} onChange={(version) => onFormChange({ ...form, version })} />
           <OptionField
-            label="contentFormat"
+            label="内容格式"
             value={form.contentFormat}
             options={CONTENT_FORMATS}
             onChange={(contentFormat) => onFormChange({ ...form, contentFormat: contentFormat as ContentFormat })}
           />
           <div className="flex flex-col gap-2 md:col-span-2">
-            <Label>content</Label>
+            <Label>技能内容</Label>
             <Textarea className="min-h-56 font-mono" value={form.content} onChange={(event) => onFormChange({ ...form, content: event.target.value })} />
           </div>
           <TagFields form={form} onFormChange={onFormChange} />
@@ -298,7 +313,7 @@ function OptionField<T extends string>({
   return (
     <div className="flex flex-col gap-2">
       <Label>{label}</Label>
-      <OptionSelect value={value} options={options} onChange={(nextValue) => nextValue && onChange(nextValue)} />
+      <OptionSelect value={value} options={options} getLabel={getSkillOptionLabel} onChange={(nextValue) => nextValue && onChange(nextValue)} />
     </div>
   )
 }
@@ -307,11 +322,13 @@ function OptionSelect<T extends string>({
   value,
   options,
   allLabel,
+  getLabel,
   onChange,
 }: {
   value?: T
   options: readonly T[]
   allLabel?: string
+  getLabel?: (value: T) => string
   onChange: (value?: T) => void
 }) {
   return (
@@ -324,13 +341,17 @@ function OptionSelect<T extends string>({
           {allLabel && <SelectItem value={ALL_VALUE}>{allLabel}</SelectItem>}
           {options.map((option) => (
             <SelectItem key={option} value={option}>
-              {option}
+              {getLabel ? getLabel(option) : option}
             </SelectItem>
           ))}
         </SelectGroup>
       </SelectContent>
     </Select>
   )
+}
+
+function getSkillOptionLabel(value: string): string {
+  return SKILL_TYPE_LABELS[value as SkillType] || CONTENT_FORMAT_LABELS[value as ContentFormat] || value
 }
 
 function StatusSelect({ value, onChange }: { value?: CommonStatus; onChange: (value?: CommonStatus) => void }) {

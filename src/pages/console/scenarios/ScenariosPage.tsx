@@ -69,7 +69,7 @@ export function ScenariosPage() {
     try {
       setData(await pageScenarios({ pageNo, pageSize: PAGE_SIZE, keyword: keyword || undefined, status }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : '加载 Scenario 失败')
+      setError(err instanceof Error ? err.message : '加载场景失败')
     } finally {
       setLoading(false)
     }
@@ -140,12 +140,12 @@ export function ScenariosPage() {
 
   return (
     <ResourcePageShell
-      title="Scenario 配置"
+      title="场景配置"
       description="维护研发任务场景、默认工作流、优先级和适用技术栈。"
       actions={
         <Button onClick={openCreateDialog}>
           <Plus data-icon="inline-start" />
-          创建 Scenario
+          创建场景
         </Button>
       }
     >
@@ -192,7 +192,7 @@ function ScenarioToolbar({
 }) {
   return (
     <div className="flex flex-col gap-3 border-b border-border p-4 md:flex-row md:items-center">
-      <Input value={keyword} onChange={(event) => onKeywordChange(event.target.value)} placeholder="按 key 或名称搜索" />
+      <Input value={keyword} onChange={(event) => onKeywordChange(event.target.value)} placeholder="按标识或名称搜索" />
       <Select value={status === undefined ? ALL_STATUS : String(status)} onValueChange={(value) => onStatusChange(parseStatus(value))}>
         <SelectTrigger className="w-full md:w-36">
           <SelectValue placeholder="状态" />
@@ -230,7 +230,7 @@ function ScenarioTable({
   }
 
   if (data.list.length === 0) {
-    return <div className="p-8 text-center text-sm text-muted-foreground">暂无 Scenario，请先创建任务场景。</div>
+    return <div className="p-8 text-center text-sm text-muted-foreground">暂无场景，请先创建任务场景。</div>
   }
 
   return (
@@ -238,11 +238,11 @@ function ScenarioTable({
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>key</TableHead>
-            <TableHead>name</TableHead>
-            <TableHead>defaultWorkflowKey</TableHead>
-            <TableHead>priority</TableHead>
-            <TableHead>status</TableHead>
+            <TableHead>场景标识</TableHead>
+            <TableHead>场景名称</TableHead>
+            <TableHead>默认工作流标识</TableHead>
+            <TableHead>优先级</TableHead>
+            <TableHead>状态</TableHead>
             <TableHead className="text-right">操作</TableHead>
           </TableRow>
         </TableHeader>
@@ -302,12 +302,12 @@ function ScenarioBindDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>绑定能力</DialogTitle>
-          <DialogDescription>绑定关系按 priority 返回能力，禁用和高风险能力仍由后端过滤。</DialogDescription>
+          <DialogDescription>绑定关系按优先级返回能力，禁用和高风险能力仍由后端过滤。</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3">
-          <FormInput label="scenarioId" value={scenario ? String(scenario.id) : ''} onChange={() => undefined} />
-          <FormInput label="capabilityId" type="number" value={capabilityId} onChange={onCapabilityIdChange} />
-          <FormInput label="priority" type="number" value={priority} onChange={onPriorityChange} />
+          <FormInput label="场景 ID" value={scenario ? String(scenario.id) : ''} onChange={() => undefined} />
+          <FormInput label="能力 ID" type="number" value={capabilityId} onChange={onCapabilityIdChange} />
+          <FormInput label="优先级" type="number" value={priority} onChange={onPriorityChange} />
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => void onUnbind()}>
@@ -337,25 +337,25 @@ function ScenarioDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{form.id ? '编辑 Scenario' : '创建 Scenario'}</DialogTitle>
-          <DialogDescription>Scenario 负责组织任务上下文，不直接执行外部工具调用。</DialogDescription>
+          <DialogTitle>{form.id ? '编辑场景' : '创建场景'}</DialogTitle>
+          <DialogDescription>场景负责组织任务上下文，不直接执行外部工具调用。</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 md:grid-cols-2">
-          <FormInput label="key" value={form.key} onChange={(key) => onFormChange({ ...form, key })} />
-          <FormInput label="name" value={form.name} onChange={(name) => onFormChange({ ...form, name })} />
+          <FormInput label="场景标识" value={form.key} onChange={(key) => onFormChange({ ...form, key })} />
+          <FormInput label="场景名称" value={form.name} onChange={(name) => onFormChange({ ...form, name })} />
           <FormInput
-            label="defaultWorkflowKey"
+            label="默认工作流标识"
             value={form.defaultWorkflowKey || ''}
             onChange={(defaultWorkflowKey) => onFormChange({ ...form, defaultWorkflowKey })}
           />
           <FormInput
-            label="priority"
+            label="优先级"
             type="number"
             value={String(form.priority || 0)}
             onChange={(priority) => onFormChange({ ...form, priority: Number(priority) })}
           />
           <div className="flex flex-col gap-2 md:col-span-2">
-            <Label>description</Label>
+            <Label>场景说明</Label>
             <Textarea value={form.description || ''} onChange={(event) => onFormChange({ ...form, description: event.target.value })} />
           </div>
           <div className="flex flex-col gap-2">

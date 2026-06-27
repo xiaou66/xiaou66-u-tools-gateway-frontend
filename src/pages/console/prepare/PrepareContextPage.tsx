@@ -57,7 +57,7 @@ export function PrepareContextPage() {
   }
 
   return (
-    <ResourcePageShell title="Prepare Context 调试" description="调用运行态接口，验证 Project、Scenario、Skill 和 Capability 的上下文返回。">
+    <ResourcePageShell title="上下文调试" description="调用运行态接口，验证项目、场景、技能和能力的上下文返回。">
       <div className="grid gap-0 lg:grid-cols-[420px_1fr]">
         <PrepareForm form={form} loading={loading} error={error} onFormChange={setForm} onSubmit={submit} />
         <ResultPanel result={result} />
@@ -81,15 +81,15 @@ function PrepareForm({
 }) {
   return (
     <div className="flex flex-col gap-4 border-b border-border p-4 lg:border-r lg:border-b-0">
-      <FormInput label="projectKey" value={form.projectKey} onChange={(projectKey) => onFormChange({ ...form, projectKey })} />
-      <FormInput label="clientType" value={form.clientType} onChange={(clientType) => onFormChange({ ...form, clientType })} />
+      <FormInput label="项目标识" value={form.projectKey} onChange={(projectKey) => onFormChange({ ...form, projectKey })} />
+      <FormInput label="客户端类型" value={form.clientType} onChange={(clientType) => onFormChange({ ...form, clientType })} />
       <FormInput
-        label="explicitScenarioKey"
+        label="指定场景标识"
         value={form.explicitScenarioKey || ''}
         onChange={(explicitScenarioKey) => onFormChange({ ...form, explicitScenarioKey })}
       />
       <div className="flex flex-col gap-2">
-        <Label>task</Label>
+        <Label>任务描述</Label>
         <Textarea
           className="min-h-36"
           value={form.task}
@@ -115,25 +115,25 @@ function ResultPanel({ result }: { result: PreparedTaskContext | null }) {
     <div className="flex flex-col gap-5 p-4">
       <KeyValuePanel
         items={[
-          { label: 'Project', value: result.project ? `${result.project.key} / ${result.project.displayName || '-'}` : '-' },
-          { label: 'Scenario', value: result.scenario ? `${result.scenario.key} / ${result.scenario.name}` : '-' },
+          { label: '项目', value: result.project ? `${result.project.key} / ${result.project.displayName || '-'}` : '-' },
+          { label: '场景', value: result.scenario ? `${result.scenario.key} / ${result.scenario.name}` : '-' },
         ]}
       />
-      <ResultSection title="Skills">
+      <ResultSection title="技能列表">
         {result.skills.length === 0 ? (
-          <EmptyText text="没有返回 Skill。" />
+          <EmptyText text="没有返回技能。" />
         ) : (
           result.skills.map((skill) => <ContentBlock key={skill.key} title={`${skill.key} · ${skill.version}`} content={skill.content} />)
         )}
       </ResultSection>
       {result.workflow && (
-        <ResultSection title="Workflow">
+        <ResultSection title="工作流">
           <ContentBlock title={result.workflow.key} content={result.workflow.content} />
         </ResultSection>
       )}
-      <CapabilityList title="Available Capabilities" items={result.availableCapabilities} />
+      <CapabilityList title="可用能力" items={result.availableCapabilities} />
       <BlockedCapabilityList items={result.blockedCapabilities} />
-      <ResultSection title="Instructions">
+      <ResultSection title="执行说明">
         <div className="rounded-lg border border-border bg-muted/30 p-3 text-sm leading-6">{result.instructions}</div>
       </ResultSection>
     </div>
@@ -178,7 +178,7 @@ function CapabilityList({
 
 function BlockedCapabilityList({ items }: { items: Array<{ key: string; name: string; riskLevel: string; reason: string }> }) {
   return (
-    <ResultSection title="Blocked Capabilities">
+    <ResultSection title="被阻断能力">
       {items.length === 0 ? (
         <EmptyText text="没有被阻断的能力。" />
       ) : (
@@ -221,13 +221,13 @@ function FormInput({ label, value, onChange }: { label: string; value: string; o
 
 function validateForm(form: PrepareTaskContextRequest): string {
   if (!form.projectKey.trim()) {
-    return 'projectKey 不能为空'
+    return '项目标识不能为空'
   }
   if (!form.task.trim()) {
-    return 'task 不能为空'
+    return '任务描述不能为空'
   }
   if (!form.clientType.trim()) {
-    return 'clientType 不能为空'
+    return '客户端类型不能为空'
   }
   return ''
 }

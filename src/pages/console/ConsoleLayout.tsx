@@ -21,11 +21,11 @@ import { clearToken, hasToken } from '@/shared/api/token'
 import { cn } from '@/shared/lib/utils'
 
 const navItems = [
-  { to: '/console/projects', label: 'Project', icon: FolderKanban },
-  { to: '/console/scenarios', label: 'Scenario', icon: Route },
-  { to: '/console/skills', label: 'Skill', icon: BrainCircuit },
-  { to: '/console/capabilities', label: 'Capability', icon: Boxes },
-  { to: '/console/prepare', label: 'Prepare', icon: ClipboardList },
+  { to: '/console/projects', label: '项目配置', icon: FolderKanban },
+  { to: '/console/scenarios', label: '场景配置', icon: Route },
+  { to: '/console/skills', label: '技能配置', icon: BrainCircuit },
+  { to: '/console/capabilities', label: '能力配置', icon: Boxes },
+  { to: '/console/prepare', label: '上下文调试', icon: ClipboardList },
 ]
 
 /**
