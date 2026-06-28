@@ -17,7 +17,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select'
-import { Skeleton } from '@/shared/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/components/ui/table'
 import { Textarea } from '@/shared/components/ui/textarea'
 import type { PageResult } from '@/shared/api/types'
@@ -64,20 +63,16 @@ export function SkillsPage() {
   const [type, setType] = useState<SkillType | undefined>()
   const [status, setStatus] = useState<CommonStatus | undefined>()
   const [data, setData] = useState<PageResult<AiSkill>>({ list: [], total: 0 })
-  const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [form, setForm] = useState<SkillForm>(emptyForm)
 
   const loadData = useCallback(async () => {
-    setLoading(true)
     setError('')
     try {
       setData(await pageSkills({ pageNo, pageSize: PAGE_SIZE, keyword: keyword || undefined, type, status }))
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载技能失败')
-    } finally {
-      setLoading(false)
     }
   }, [keyword, pageNo, status, type])
 
@@ -131,7 +126,7 @@ export function SkillsPage() {
         onSearch={loadData}
       />
       {error && <div className="border-t border-border px-4 py-3 text-sm text-destructive">{error}</div>}
-      <SkillTable data={data} loading={loading} onEdit={openEditDialog} onToggleStatus={toggleStatus} />
+      <SkillTable data={data} onEdit={openEditDialog} onToggleStatus={toggleStatus} />
       <SkillDialog open={dialogOpen} form={form} onOpenChange={setDialogOpen} onFormChange={setForm} onSubmit={submitForm} />
     </ResourcePageShell>
   )
@@ -168,12 +163,10 @@ function SkillToolbar({
 
 function SkillTable({
   data,
-  loading,
   onEdit,
   onToggleStatus,
 }: {
   data: PageResult<AiSkill>
-  loading: boolean
   onEdit: (skill: AiSkill) => void
   onToggleStatus: (skill: AiSkill) => void
 }) {
@@ -192,13 +185,7 @@ function SkillTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {loading ? (
-            <TableRow>
-              <TableCell colSpan={7}>
-                <Skeleton className="h-28" />
-              </TableCell>
-            </TableRow>
-          ) : data.list.length === 0 ? (
+          {data.list.length === 0 ? (
             <TableRow>
               <TableCell colSpan={7} className="h-32 text-center text-sm text-muted-foreground">
                 暂无技能，请先创建内容配置。

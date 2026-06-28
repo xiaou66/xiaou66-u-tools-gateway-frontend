@@ -23,7 +23,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select'
-import { Skeleton } from '@/shared/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/components/ui/table'
 import { Textarea } from '@/shared/components/ui/textarea'
 import type { PageResult } from '@/shared/api/types'
@@ -69,20 +68,16 @@ export function CapabilitiesPage() {
   const [riskLevel, setRiskLevel] = useState<RiskLevel | undefined>()
   const [status, setStatus] = useState<CommonStatus | undefined>()
   const [data, setData] = useState<PageResult<AiCapability>>({ list: [], total: 0 })
-  const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [form, setForm] = useState<CapabilityForm>(emptyForm)
 
   const loadData = useCallback(async () => {
-    setLoading(true)
     setError('')
     try {
       setData(await pageCapabilities({ pageNo, pageSize: PAGE_SIZE, keyword: keyword || undefined, type, riskLevel, status }))
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载能力失败')
-    } finally {
-      setLoading(false)
     }
   }, [keyword, pageNo, riskLevel, status, type])
 
@@ -141,7 +136,7 @@ export function CapabilitiesPage() {
         onSearch={loadData}
       />
       {error && <div className="border-t border-border px-4 py-3 text-sm text-destructive">{error}</div>}
-      <CapabilityTable data={data} loading={loading} onEdit={openEditDialog} onToggleStatus={toggleStatus} />
+      <CapabilityTable data={data} onEdit={openEditDialog} onToggleStatus={toggleStatus} />
       <CapabilityDialog open={dialogOpen} form={form} onOpenChange={setDialogOpen} onFormChange={setForm} onSubmit={submitForm} />
     </ResourcePageShell>
   )
@@ -195,12 +190,10 @@ function CapabilityToolbar({
 
 function CapabilityTable({
   data,
-  loading,
   onEdit,
   onToggleStatus,
 }: {
   data: PageResult<AiCapability>
-  loading: boolean
   onEdit: (capability: AiCapability) => void
   onToggleStatus: (capability: AiCapability) => void
 }) {
@@ -219,13 +212,7 @@ function CapabilityTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {loading ? (
-            <TableRow>
-              <TableCell colSpan={7}>
-                <Skeleton className="h-28" />
-              </TableCell>
-            </TableRow>
-          ) : data.list.length === 0 ? (
+          {data.list.length === 0 ? (
             <TableRow>
               <TableCell colSpan={7} className="h-32 text-center text-sm text-muted-foreground">
                 暂无能力，请先创建能力索引。

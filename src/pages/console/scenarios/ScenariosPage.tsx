@@ -25,7 +25,6 @@ import {
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select'
-import { Skeleton } from '@/shared/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/components/ui/table'
 import { Textarea } from '@/shared/components/ui/textarea'
 import type { PageResult } from '@/shared/api/types'
@@ -55,7 +54,6 @@ export function ScenariosPage() {
   const [keyword, setKeyword] = useState('')
   const [status, setStatus] = useState<CommonStatus | undefined>()
   const [data, setData] = useState<PageResult<AiScenario>>({ list: [], total: 0 })
-  const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [form, setForm] = useState<ScenarioForm>(emptyForm)
@@ -64,14 +62,11 @@ export function ScenariosPage() {
   const [bindPriority, setBindPriority] = useState('0')
 
   const loadData = useCallback(async () => {
-    setLoading(true)
     setError('')
     try {
       setData(await pageScenarios({ pageNo, pageSize: PAGE_SIZE, keyword: keyword || undefined, status }))
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载场景失败')
-    } finally {
-      setLoading(false)
     }
   }, [keyword, pageNo, status])
 
@@ -157,7 +152,7 @@ export function ScenariosPage() {
         onSearch={loadData}
       />
       {error && <div className="border-t border-border px-4 py-3 text-sm text-destructive">{error}</div>}
-      <ScenarioTable data={data} loading={loading} onEdit={openEditDialog} onBind={setBindTarget} onToggleStatus={toggleStatus} />
+      <ScenarioTable data={data} onEdit={openEditDialog} onBind={setBindTarget} onToggleStatus={toggleStatus} />
       <ScenarioDialog open={dialogOpen} form={form} onOpenChange={setDialogOpen} onFormChange={setForm} onSubmit={submitForm} />
       <ScenarioBindDialog
         scenario={bindTarget}
@@ -214,13 +209,11 @@ function ScenarioToolbar({
 
 function ScenarioTable({
   data,
-  loading,
   onEdit,
   onBind,
   onToggleStatus,
 }: {
   data: PageResult<AiScenario>
-  loading: boolean
   onEdit: (scenario: AiScenario) => void
   onBind: (scenario: AiScenario) => void
   onToggleStatus: (scenario: AiScenario) => void
@@ -239,13 +232,7 @@ function ScenarioTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {loading ? (
-            <TableRow>
-              <TableCell colSpan={6}>
-                <Skeleton className="h-28" />
-              </TableCell>
-            </TableRow>
-          ) : data.list.length === 0 ? (
+          {data.list.length === 0 ? (
             <TableRow>
               <TableCell colSpan={6} className="h-32 text-center text-sm text-muted-foreground">
                 暂无场景，请先创建任务场景。

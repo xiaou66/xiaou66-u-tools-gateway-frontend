@@ -25,7 +25,6 @@ import {
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select'
-import { Skeleton } from '@/shared/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/components/ui/table'
 import { Textarea } from '@/shared/components/ui/textarea'
 import type { PageResult } from '@/shared/api/types'
@@ -55,7 +54,6 @@ export function ProjectsPage() {
   const [keyword, setKeyword] = useState('')
   const [status, setStatus] = useState<CommonStatus | undefined>()
   const [data, setData] = useState<PageResult<AiProject>>({ list: [], total: 0 })
-  const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [form, setForm] = useState<ProjectForm>(emptyForm)
@@ -63,14 +61,11 @@ export function ProjectsPage() {
   const [bindScenarioId, setBindScenarioId] = useState('')
 
   const loadData = useCallback(async () => {
-    setLoading(true)
     setError('')
     try {
       setData(await pageProjects({ pageNo, pageSize: PAGE_SIZE, keyword: keyword || undefined, status }))
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载项目失败')
-    } finally {
-      setLoading(false)
     }
   }, [keyword, pageNo, status])
 
@@ -152,7 +147,7 @@ export function ProjectsPage() {
         onSearch={loadData}
       />
       {error && <div className="border-t border-border px-4 py-3 text-sm text-destructive">{error}</div>}
-      <ProjectTable data={data} loading={loading} onEdit={openEditDialog} onBind={setBindTarget} onToggleStatus={toggleStatus} />
+      <ProjectTable data={data} onEdit={openEditDialog} onBind={setBindTarget} onToggleStatus={toggleStatus} />
       <ProjectDialog open={dialogOpen} form={form} onOpenChange={setDialogOpen} onFormChange={setForm} onSubmit={submitForm} />
       <ProjectBindDialog
         project={bindTarget}
@@ -207,13 +202,11 @@ function ProjectToolbar({
 
 function ProjectTable({
   data,
-  loading,
   onEdit,
   onBind,
   onToggleStatus,
 }: {
   data: PageResult<AiProject>
-  loading: boolean
   onEdit: (project: AiProject) => void
   onBind: (project: AiProject) => void
   onToggleStatus: (project: AiProject) => void
@@ -232,13 +225,7 @@ function ProjectTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {loading ? (
-            <TableRow>
-              <TableCell colSpan={6}>
-                <Skeleton className="h-28" />
-              </TableCell>
-            </TableRow>
-          ) : data.list.length === 0 ? (
+          {data.list.length === 0 ? (
             <TableRow>
               <TableCell colSpan={6} className="h-32 text-center text-sm text-muted-foreground">
                 暂无项目，请先创建项目配置。
