@@ -6,13 +6,13 @@
 import { ResourceFormInput } from '@/features/ai-config/components/ResourceFormInput'
 import { ResourceOptionSelect } from '@/features/ai-config/components/ResourceOptionSelect'
 import { ResourceTagFields } from '@/features/ai-config/components/ResourceTagFields'
-import type { AiCapabilityCreateRequest, CapabilityType, RiskLevel } from '@/features/ai-config/types'
-import { CAPABILITY_TYPES, RISK_LEVELS } from '@/features/ai-config/types'
+import type { AiCapabilityCreateRequest, RiskLevel } from '@/features/ai-config/types'
+import { RISK_LEVELS } from '@/features/ai-config/types'
 import { Button } from '@/shared/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/components/ui/dialog'
 import { Label } from '@/shared/components/ui/label'
 import { Textarea } from '@/shared/components/ui/textarea'
-import { CAPABILITY_TYPE_LABELS, RISK_LEVEL_LABELS } from './capabilityLabels'
+import { RISK_LEVEL_LABELS } from './capabilityLabels'
 
 /**
  * Capability 表单对象。
@@ -59,24 +59,11 @@ export function CapabilityDialog({ open, form, onOpenChange, onFormChange, onSub
       <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{form.id ? '编辑能力' : '创建能力'}</DialogTitle>
-          <DialogDescription>能力只维护索引和风险信息，HTTP Tool 第一版不在前端执行。</DialogDescription>
+          <DialogDescription>能力本体只维护业务能力包信息，技能和工具通过“绑定资源”配置。</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 md:grid-cols-2">
           <ResourceFormInput label="能力标识" value={form.key} onChange={(key) => onFormChange({ ...form, key })} />
           <ResourceFormInput label="能力名称" value={form.name} onChange={(name) => onFormChange({ ...form, name })} />
-          <CapabilityOptionField
-            label="类型"
-            value={form.type}
-            options={CAPABILITY_TYPES}
-            getLabel={(value) => CAPABILITY_TYPE_LABELS[value]}
-            onChange={(type) => onFormChange({ ...form, type })}
-          />
-          <ResourceFormInput
-            label="引用 ID"
-            type="number"
-            value={String(form.refId)}
-            onChange={(refId) => onFormChange({ ...form, refId: Number(refId) })}
-          />
           <CapabilityOptionField
             label="风险等级"
             value={form.riskLevel}
@@ -104,7 +91,7 @@ export function CapabilityDialog({ open, form, onOpenChange, onFormChange, onSub
 /**
  * Capability 弹窗内带标签的枚举字段。
  */
-function CapabilityOptionField<T extends CapabilityType | RiskLevel>({
+function CapabilityOptionField<T extends RiskLevel>({
   label,
   value,
   options,

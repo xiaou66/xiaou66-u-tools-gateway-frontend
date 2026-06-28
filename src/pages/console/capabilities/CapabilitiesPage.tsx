@@ -1,18 +1,19 @@
 /**
  * Capability 配置页面。
  *
- * Capability 是 Gateway 的统一能力索引，负责连接 Skill、Workflow Skill 和
- * 后续 Tool，并提供风险等级给任务上下文过滤使用。
+ * Capability 是 Gateway 的统一能力包，负责组织 Skill 和后续工具资源，并提供
+ * 风险等级给任务上下文过滤使用。
  */
 import { useCallback, useEffect, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { createCapability, pageCapabilities, updateCapability, updateCapabilityStatus } from '@/features/ai-config/api/capabilities'
 import { ResourcePageShell } from '@/features/ai-config/components/ResourcePageShell'
-import type { AiCapability, CapabilityType, CommonStatus, RiskLevel } from '@/features/ai-config/types'
+import type { AiCapability, CommonStatus, RiskLevel } from '@/features/ai-config/types'
 import { STATUS_DISABLE, STATUS_ENABLE } from '@/features/ai-config/types'
 import { Button } from '@/shared/components/ui/button'
 import type { PageResult } from '@/shared/api/types'
 import { CapabilityDialog, type CapabilityForm } from './components/CapabilityDialog'
+import { CapabilityResourceDrawer } from './components/CapabilityResourceDrawer'
 import { CapabilityTable } from './components/CapabilityTable'
 import { CapabilityToolbar } from './components/CapabilityToolbar'
 
@@ -21,8 +22,6 @@ const PAGE_SIZE = 10
 const emptyForm: CapabilityForm = {
   key: '',
   name: '',
-  type: 'SKILL',
-  refId: 0,
   description: '',
   riskLevel: 'low',
   tagNames: [],
@@ -35,22 +34,22 @@ const emptyForm: CapabilityForm = {
 export function CapabilitiesPage() {
   const [pageNo] = useState(1)
   const [keyword, setKeyword] = useState('')
-  const [type, setType] = useState<CapabilityType | undefined>()
   const [riskLevel, setRiskLevel] = useState<RiskLevel | undefined>()
   const [status, setStatus] = useState<CommonStatus | undefined>()
   const [data, setData] = useState<PageResult<AiCapability>>({ list: [], total: 0 })
   const [error, setError] = useState('')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [form, setForm] = useState<CapabilityForm>(emptyForm)
+  const [resourceCapability, setResourceCapability] = useState<AiCapability | null>(null)
 
   const loadData = useCallback(async () => {
     setError('')
     try {
-      setData(await pageCapabilities({ pageNo, pageSize: PAGE_SIZE, keyword: keyword || undefined, type, riskLevel, status }))
+      setData(await pageCapabilities({ pageNo, pageSize: PAGE_SIZE, keyword: keyword || undefined, riskLevel, status }))
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载能力失败')
     }
-  }, [keyword, pageNo, riskLevel, status, type])
+  }, [keyword, pageNo, riskLevel, status])
 
   useEffect(() => {
     void loadData()
@@ -82,7 +81,7 @@ export function CapabilitiesPage() {
   return (
     <ResourcePageShell
       title="能力配置"
-      description="维护统一能力索引、引用对象和风险等级。"
+      description="维护统一能力包、资源组合和风险等级。"
       actions={
         <Button
           onClick={() => {
@@ -97,18 +96,17 @@ export function CapabilitiesPage() {
     >
       <CapabilityToolbar
         keyword={keyword}
-        type={type}
         riskLevel={riskLevel}
         status={status}
         onKeywordChange={setKeyword}
-        onTypeChange={setType}
         onRiskLevelChange={setRiskLevel}
         onStatusChange={setStatus}
         onSearch={loadData}
       />
       {error && <div className="border-t border-border px-4 py-3 text-sm text-destructive">{error}</div>}
-      <CapabilityTable data={data} onEdit={openEditDialog} onToggleStatus={toggleStatus} />
+      <CapabilityTable data={data} onEdit={openEditDialog} onBindResources={setResourceCapability} onToggleStatus={toggleStatus} />
       <CapabilityDialog open={dialogOpen} form={form} onOpenChange={setDialogOpen} onFormChange={setForm} onSubmit={submitForm} />
+      <CapabilityResourceDrawer capability={resourceCapability} onOpenChange={(open) => !open && setResourceCapability(null)} />
     </ResourcePageShell>
   )
 }

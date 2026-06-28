@@ -1,15 +1,17 @@
 /**
  * Capability 配置 API。
  *
- * Capability 是统一能力索引，前端通过它维护类型、引用对象和风险等级。
+ * Capability 是统一能力包，前端通过它维护本体信息和资源绑定关系。
  */
-import { apiGet, apiPost, apiPut } from '@/shared/api/http'
+import { apiDelete, apiGet, apiPost, apiPut } from '@/shared/api/http'
 import type { PageResult } from '@/shared/api/types'
 import type {
   AiCapability,
   AiCapabilityCreateRequest,
   AiCapabilityPageRequest,
   AiCapabilityUpdateRequest,
+  CapabilityResourceRelation,
+  CapabilityResourceType,
   UpdateStatusRequest,
 } from '@/features/ai-config/types'
 
@@ -46,4 +48,44 @@ export function updateCapability(body: AiCapabilityUpdateRequest): Promise<boole
  */
 export function updateCapabilityStatus(body: UpdateStatusRequest): Promise<boolean> {
   return apiPut('/admin/ai/capabilities/update-status', body)
+}
+
+/**
+ * 查询能力资源关系。
+ */
+export function listCapabilityResources(capabilityId: number): Promise<CapabilityResourceRelation[]> {
+  return apiGet('/admin/ai/capabilities/resources/list', { capabilityId })
+}
+
+/**
+ * 实时绑定能力资源。
+ */
+export function bindCapabilityResource(body: {
+  capabilityId: number
+  resourceType: CapabilityResourceType
+  resourceId: number
+}): Promise<boolean> {
+  return apiPost('/admin/ai/capabilities/resources/bind', body)
+}
+
+/**
+ * 实时解绑能力资源。
+ */
+export function unbindCapabilityResource(body: {
+  capabilityId: number
+  resourceType: CapabilityResourceType
+  resourceId: number
+}): Promise<boolean> {
+  return apiDelete('/admin/ai/capabilities/resources/unbind', { body })
+}
+
+/**
+ * 更新能力 Skill 资源排序。
+ */
+export function updateCapabilityResourcePriority(body: {
+  capabilityId: number
+  resourceType: 'SKILL'
+  items: Array<{ resourceId: number; priority: number }>
+}): Promise<boolean> {
+  return apiPut('/admin/ai/capabilities/resources/priority', body)
 }

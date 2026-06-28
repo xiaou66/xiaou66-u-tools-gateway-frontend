@@ -1,12 +1,12 @@
 /**
  * 场景绑定能力候选卡片。
  *
- * 卡片展示能力元信息、风险等级和关系 priority。priority 只在能力被勾选时可编辑，
+ * 卡片展示能力包元信息、风险等级和关系 priority。priority 只在能力被勾选时可编辑，
  * 因为未绑定能力没有场景内排序语义。
  */
 import { StatusBadge } from '@/features/ai-config/components/StatusBadge'
 import type { AiCapability } from '@/features/ai-config/types'
-import { capabilityTypeLabel, riskLevelLabel } from '@/pages/console/capabilities/components/capabilityLabels'
+import { riskLevelLabel } from '@/pages/console/capabilities/components/capabilityLabels'
 import { Checkbox } from '@/shared/components/ui/checkbox'
 import { Input } from '@/shared/components/ui/input'
 
@@ -57,9 +57,8 @@ export function ScenarioCapabilityOptionCard({
             <StatusBadge status={capability.status} />
           </span>
           <span className="grid gap-1 text-xs text-muted-foreground md:grid-cols-2">
-            <span>类型：{capabilityTypeLabel(capability.type)}</span>
             <span>风险：{riskLevelLabel(capability.riskLevel)}</span>
-            <span>引用 ID：{capability.refId}</span>
+            <span>能力包资源通过能力配置页维护</span>
           </span>
           {capability.description && <span className="text-xs text-muted-foreground">{capability.description}</span>}
         </span>

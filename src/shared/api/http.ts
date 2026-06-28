@@ -61,15 +61,34 @@ export function apiPut<T>(url: string, body?: RequestBody): Promise<T> {
 
 /**
  * DELETE 请求。
+ *
+ * 支持 query 和 body 两种形态，能力资源实时解绑需要通过 body 传递复合主键。
  */
-export function apiDelete<T>(url: string, query?: Record<string, unknown>): Promise<T> {
-  return request<T>(url, { method: 'DELETE', query })
+export function apiDelete<T>(url: string, options?: { query?: Record<string, unknown>; body?: RequestBody } | RequestBody): Promise<T> {
+  if (!isDeleteOptions(options)) {
+    return request<T>(url, { method: 'DELETE', body: options })
+  }
+  return request<T>(url, {
+    method: 'DELETE',
+    query: options.query,
+    body: options.body,
+  })
 }
 
 /**
  * 执行统一请求并解包后端 `CommonResult`。
  */
 type RequestBody = BodyInit | Record<string, unknown> | null
+
+/**
+ * 判断 DELETE 参数是否显式区分 query 和 body，兼容旧调用直接传 body 的方式。
+ */
+function isDeleteOptions(options: { query?: Record<string, unknown>; body?: RequestBody } | RequestBody | undefined): options is {
+  query?: Record<string, unknown>
+  body?: RequestBody
+} {
+  return Boolean(options && typeof options === 'object' && ('query' in options || 'body' in options))
+}
 
 async function request<T>(
   url: string,

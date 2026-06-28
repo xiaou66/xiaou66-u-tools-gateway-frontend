@@ -1,18 +1,19 @@
 /**
  * Capability 页面展示文案。
  *
- * 这些映射只服务能力配置页的筛选、表格和表单展示，暂不提升到 ai-config
- * 业务域公共层，避免把单页面语义误判为跨资源通用能力。
+ * 这些映射服务能力配置页的筛选、表格和资源绑定抽屉展示。能力本体不再区分资源类型，
+ * 资源类型只用于能力资源关系。
  */
-import type { CapabilityType, RiskLevel } from '@/features/ai-config/types'
+import type { CapabilityResourceType, RiskLevel } from '@/features/ai-config/types'
 
 /**
- * 能力类型展示文案。
+ * 能力资源类型展示文案。
  */
-export const CAPABILITY_TYPE_LABELS: Record<CapabilityType, string> = {
+export const CAPABILITY_RESOURCE_TYPE_LABELS: Record<CapabilityResourceType, string> = {
   SKILL: '技能',
-  WORKFLOW_SKILL: '工作流技能',
   HTTP_TOOL: 'HTTP 工具',
+  MCP_SERVER: 'MCP 服务',
+  MCP_TOOL: 'MCP 工具',
 }
 
 /**
@@ -23,13 +24,6 @@ export const RISK_LEVEL_LABELS: Record<RiskLevel, string> = {
   medium: '中',
   high: '高',
   critical: '严重',
-}
-
-/**
- * 获取能力类型中文标签。
- */
-export function capabilityTypeLabel(type: CapabilityType): string {
-  return CAPABILITY_TYPE_LABELS[type]
 }
 
 /**

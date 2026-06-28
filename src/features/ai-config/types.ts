@@ -27,14 +27,14 @@ export const SKILL_TYPES = ['PROMPT', 'SOP', 'WORKFLOW', 'KNOWLEDGE', 'CLIENT_IN
 export const CONTENT_FORMATS = ['MARKDOWN', 'YAML', 'JSON', 'TEXT'] as const
 
 /**
- * Capability 类型选项。
- */
-export const CAPABILITY_TYPES = ['SKILL', 'WORKFLOW_SKILL', 'HTTP_TOOL'] as const
-
-/**
  * Capability 风险等级选项。
  */
 export const RISK_LEVELS = ['low', 'medium', 'high', 'critical'] as const
+
+/**
+ * 能力可绑定的资源类型。
+ */
+export const CAPABILITY_RESOURCE_TYPES = ['SKILL', 'HTTP_TOOL', 'MCP_SERVER', 'MCP_TOOL'] as const
 
 /**
  * 通用启用状态。
@@ -52,14 +52,14 @@ export type SkillType = (typeof SKILL_TYPES)[number]
 export type ContentFormat = (typeof CONTENT_FORMATS)[number]
 
 /**
- * Capability 类型。
- */
-export type CapabilityType = (typeof CAPABILITY_TYPES)[number]
-
-/**
  * Capability 风险等级。
  */
 export type RiskLevel = (typeof RISK_LEVELS)[number]
+
+/**
+ * 能力资源类型。
+ */
+export type CapabilityResourceType = (typeof CAPABILITY_RESOURCE_TYPES)[number]
 
 /**
  * 通用状态更新请求。
@@ -216,8 +216,6 @@ export type AiCapability = TagFields & {
   id: number
   key: string
   name: string
-  type: CapabilityType
-  refId: number
   description?: string
   riskLevel: RiskLevel
   status: CommonStatus
@@ -229,8 +227,6 @@ export type AiCapability = TagFields & {
 export type AiCapabilityCreateRequest = TagFields & {
   key: string
   name: string
-  type: CapabilityType
-  refId: number
   description?: string
   riskLevel: RiskLevel
 }
@@ -247,9 +243,19 @@ export type AiCapabilityUpdateRequest = AiCapabilityCreateRequest & {
  */
 export type AiCapabilityPageRequest = PageParam & {
   keyword?: string
-  type?: CapabilityType
   riskLevel?: RiskLevel
   status?: CommonStatus
+}
+
+/**
+ * 能力资源关系。
+ */
+export type CapabilityResourceRelation = {
+  resourceType: CapabilityResourceType
+  resourceId: number
+  priority: number
+  required: boolean
+  bindingConfigJson?: string
 }
 
 /**
