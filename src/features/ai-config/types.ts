@@ -270,6 +270,84 @@ export type ScenarioCapabilityBindRequest = {
 }
 
 /**
+ * Project 和 Scenario 已绑定关系。
+ */
+export type ProjectScenarioRelation = {
+  /**
+   * 已绑定的场景 ID。
+   */
+  scenarioId: number
+}
+
+/**
+ * Project 和 Scenario 差异保存请求。
+ */
+export type ProjectScenarioSyncRequest = {
+  /**
+   * 项目 ID。
+   */
+  projectId: number
+  /**
+   * 本次新增绑定的场景 ID。
+   */
+  addScenarioIds: number[]
+  /**
+   * 本次移除绑定的场景 ID。
+   */
+  removeScenarioIds: number[]
+}
+
+/**
+ * Scenario 和 Capability 已绑定关系。
+ */
+export type ScenarioCapabilityRelation = {
+  /**
+   * 已绑定的能力 ID。
+   */
+  capabilityId: number
+  /**
+   * 场景内能力排序优先级。
+   */
+  priority: number
+}
+
+/**
+ * 能力 priority 条目。
+ */
+export type CapabilityPriorityItem = {
+  /**
+   * 能力 ID。
+   */
+  capabilityId: number
+  /**
+   * 场景内能力排序优先级。
+   */
+  priority: number
+}
+
+/**
+ * Scenario 和 Capability 差异保存请求。
+ */
+export type ScenarioCapabilitySyncRequest = {
+  /**
+   * 场景 ID。
+   */
+  scenarioId: number
+  /**
+   * 本次新增绑定的能力及 priority。
+   */
+  addCapabilities: CapabilityPriorityItem[]
+  /**
+   * 本次移除绑定的能力 ID。
+   */
+  removeCapabilityIds: number[]
+  /**
+   * 本次只调整 priority 的能力。
+   */
+  updatePriorities: CapabilityPriorityItem[]
+}
+
+/**
  * 任务上下文准备请求。
  */
 export type PrepareTaskContextRequest = {

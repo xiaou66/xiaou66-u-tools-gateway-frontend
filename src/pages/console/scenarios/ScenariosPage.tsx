@@ -6,14 +6,13 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { Plus } from 'lucide-react'
-import { bindScenarioCapability, unbindScenarioCapability } from '@/features/ai-config/api/relations'
 import { createScenario, pageScenarios, updateScenario, updateScenarioStatus } from '@/features/ai-config/api/scenarios'
 import { ResourcePageShell } from '@/features/ai-config/components/ResourcePageShell'
 import type { AiScenario, CommonStatus } from '@/features/ai-config/types'
 import { STATUS_DISABLE, STATUS_ENABLE } from '@/features/ai-config/types'
 import { Button } from '@/shared/components/ui/button'
 import type { PageResult } from '@/shared/api/types'
-import { ScenarioBindDialog } from './components/ScenarioBindDialog'
+import { ScenarioCapabilitySelectionDrawer } from './components/ScenarioCapabilitySelectionDrawer'
 import { ScenarioDialog, type ScenarioForm } from './components/ScenarioDialog'
 import { ScenarioTable } from './components/ScenarioTable'
 import { ScenarioToolbar } from './components/ScenarioToolbar'
@@ -42,8 +41,6 @@ export function ScenariosPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [form, setForm] = useState<ScenarioForm>(emptyForm)
   const [bindTarget, setBindTarget] = useState<AiScenario | null>(null)
-  const [bindCapabilityId, setBindCapabilityId] = useState('')
-  const [bindPriority, setBindPriority] = useState('0')
 
   const loadData = useCallback(async () => {
     setError('')
@@ -95,28 +92,6 @@ export function ScenariosPage() {
     await loadData()
   }
 
-  const submitBind = async () => {
-    if (!bindTarget || !bindCapabilityId) {
-      return
-    }
-    await bindScenarioCapability({
-      scenarioId: bindTarget.id,
-      capabilityId: Number(bindCapabilityId),
-      priority: Number(bindPriority || 0),
-    })
-    setBindTarget(null)
-    setBindCapabilityId('')
-  }
-
-  const submitUnbind = async () => {
-    if (!bindTarget || !bindCapabilityId) {
-      return
-    }
-    await unbindScenarioCapability({ scenarioId: bindTarget.id, capabilityId: Number(bindCapabilityId) })
-    setBindTarget(null)
-    setBindCapabilityId('')
-  }
-
   return (
     <ResourcePageShell
       title="场景配置"
@@ -138,19 +113,14 @@ export function ScenariosPage() {
       {error && <div className="border-t border-border px-4 py-3 text-sm text-destructive">{error}</div>}
       <ScenarioTable data={data} onEdit={openEditDialog} onBind={setBindTarget} onToggleStatus={toggleStatus} />
       <ScenarioDialog open={dialogOpen} form={form} onOpenChange={setDialogOpen} onFormChange={setForm} onSubmit={submitForm} />
-      <ScenarioBindDialog
+      <ScenarioCapabilitySelectionDrawer
         scenario={bindTarget}
-        capabilityId={bindCapabilityId}
-        priority={bindPriority}
-        onCapabilityIdChange={setBindCapabilityId}
-        onPriorityChange={setBindPriority}
         onOpenChange={(open) => {
           if (!open) {
             setBindTarget(null)
           }
         }}
-        onBind={submitBind}
-        onUnbind={submitUnbind}
+        onSaved={loadData}
       />
     </ResourcePageShell>
   )

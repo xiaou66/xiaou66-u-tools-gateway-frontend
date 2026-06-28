@@ -7,14 +7,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { createProject, pageProjects, updateProject, updateProjectStatus } from '@/features/ai-config/api/projects'
-import { bindProjectScenario, unbindProjectScenario } from '@/features/ai-config/api/relations'
 import { ResourcePageShell } from '@/features/ai-config/components/ResourcePageShell'
 import type { AiProject, CommonStatus } from '@/features/ai-config/types'
 import { STATUS_DISABLE, STATUS_ENABLE } from '@/features/ai-config/types'
 import { Button } from '@/shared/components/ui/button'
 import type { PageResult } from '@/shared/api/types'
-import { ProjectBindDialog } from './components/ProjectBindDialog'
 import { ProjectDialog, type ProjectForm } from './components/ProjectDialog'
+import { ProjectScenarioSelectionDrawer } from './components/ProjectScenarioSelectionDrawer'
 import { ProjectTable } from './components/ProjectTable'
 import { ProjectToolbar } from './components/ProjectToolbar'
 
@@ -42,7 +41,6 @@ export function ProjectsPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [form, setForm] = useState<ProjectForm>(emptyForm)
   const [bindTarget, setBindTarget] = useState<AiProject | null>(null)
-  const [bindScenarioId, setBindScenarioId] = useState('')
 
   const loadData = useCallback(async () => {
     setError('')
@@ -94,24 +92,6 @@ export function ProjectsPage() {
     await loadData()
   }
 
-  const submitBind = async () => {
-    if (!bindTarget || !bindScenarioId) {
-      return
-    }
-    await bindProjectScenario({ projectId: bindTarget.id, scenarioId: Number(bindScenarioId) })
-    setBindTarget(null)
-    setBindScenarioId('')
-  }
-
-  const submitUnbind = async () => {
-    if (!bindTarget || !bindScenarioId) {
-      return
-    }
-    await unbindProjectScenario({ projectId: bindTarget.id, scenarioId: Number(bindScenarioId) })
-    setBindTarget(null)
-    setBindScenarioId('')
-  }
-
   return (
     <ResourcePageShell
       title="项目配置"
@@ -133,17 +113,14 @@ export function ProjectsPage() {
       {error && <div className="border-t border-border px-4 py-3 text-sm text-destructive">{error}</div>}
       <ProjectTable data={data} onEdit={openEditDialog} onBind={setBindTarget} onToggleStatus={toggleStatus} />
       <ProjectDialog open={dialogOpen} form={form} onOpenChange={setDialogOpen} onFormChange={setForm} onSubmit={submitForm} />
-      <ProjectBindDialog
+      <ProjectScenarioSelectionDrawer
         project={bindTarget}
-        scenarioId={bindScenarioId}
-        onScenarioIdChange={setBindScenarioId}
         onOpenChange={(open) => {
           if (!open) {
             setBindTarget(null)
           }
         }}
-        onBind={submitBind}
-        onUnbind={submitUnbind}
+        onSaved={loadData}
       />
     </ResourcePageShell>
   )

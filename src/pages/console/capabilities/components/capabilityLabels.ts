@@ -24,3 +24,17 @@ export const RISK_LEVEL_LABELS: Record<RiskLevel, string> = {
   high: '高',
   critical: '严重',
 }
+
+/**
+ * 获取能力类型中文标签。
+ */
+export function capabilityTypeLabel(type: CapabilityType): string {
+  return CAPABILITY_TYPE_LABELS[type]
+}
+
+/**
+ * 获取风险等级中文标签。
+ */
+export function riskLevelLabel(riskLevel: RiskLevel): string {
+  return RISK_LEVEL_LABELS[riskLevel]
+}
