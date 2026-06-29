@@ -6,6 +6,7 @@
 import type { AiSkill } from '@/features/ai-config/types'
 import { StatusBadge } from '@/features/ai-config/components/StatusBadge'
 import { Checkbox } from '@/shared/components/ui/checkbox'
+import { cn } from '@/shared/lib/utils'
 import { CONTENT_FORMAT_LABELS, SKILL_TYPE_LABELS } from '../../skills/components/skillLabels'
 
 /**
@@ -26,19 +27,52 @@ export type CapabilitySkillResourceCardProps = {
  * 渲染 Skill 资源候选卡片。
  */
 export function CapabilitySkillResourceCard({ skill, checked, loading, onCheckedChange }: CapabilitySkillResourceCardProps) {
+  const toggleChecked = () => {
+    if (loading) {
+      return
+    }
+    onCheckedChange(!checked)
+  }
+
   return (
-    <div className="flex items-start gap-3 border-b border-border px-4 py-3">
-      <Checkbox checked={checked} disabled={loading} onCheckedChange={(value) => onCheckedChange(value === true)} />
-      <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium">{skill.name}</span>
-          <span className="text-xs text-muted-foreground">{skill.key}</span>
-          <StatusBadge status={skill.status} />
+    <div
+      role="button"
+      tabIndex={0}
+      className={cn(
+        'flex cursor-pointer gap-3 rounded-lg border bg-card p-4 transition-colors',
+        checked ? 'border-primary/60 bg-primary/5' : 'border-border hover:bg-accent/40',
+        loading && 'cursor-wait opacity-70',
+      )}
+      onClick={toggleChecked}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          toggleChecked()
+        }
+      }}
+    >
+      <div className="pt-1">
+        <Checkbox
+          checked={checked}
+          disabled={loading}
+          onClick={(event) => event.stopPropagation()}
+          onCheckedChange={(value) => onCheckedChange(value === true)}
+        />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div className="flex min-w-0 items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="truncate text-sm font-medium leading-6">{skill.name}</div>
+            <div className="truncate font-mono text-xs text-muted-foreground">{skill.key}</div>
+          </div>
+          <div className="shrink-0">
+            <StatusBadge status={skill.status} />
+          </div>
         </div>
         <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-          <span>{SKILL_TYPE_LABELS[skill.type]}</span>
-          <span>{skill.version}</span>
-          <span>{CONTENT_FORMAT_LABELS[skill.contentFormat]}</span>
+          <span className="rounded-md bg-muted px-2 py-1">{SKILL_TYPE_LABELS[skill.type]}</span>
+          <span className="rounded-md bg-muted px-2 py-1">{skill.version}</span>
+          <span className="rounded-md bg-muted px-2 py-1">{CONTENT_FORMAT_LABELS[skill.contentFormat]}</span>
         </div>
       </div>
     </div>
