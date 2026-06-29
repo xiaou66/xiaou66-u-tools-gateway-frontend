@@ -2,7 +2,7 @@
  * 通用关系选择抽屉。
  *
  * 该组件只负责候选池展示、筛选条件、加载状态和保存动作编排。具体业务卡片、
- * 差异计算和 priority 等关系字段由调用方提供，避免通用层理解业务语义。
+ * 差异计算、实时保存和 priority 等关系字段由调用方提供，避免通用层理解业务语义。
  */
 import type { ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
@@ -50,9 +50,13 @@ export type RelationSelectionDrawerProps<TItem> = {
    */
   loading: boolean
   /**
-   * 是否正在保存。
+   * 保存模式。批量模式显示差异摘要和保存按钮，实时模式只展示候选池与关闭动作。
    */
-  saving: boolean
+  saveMode?: 'manual' | 'realtime'
+  /**
+   * 是否正在保存。实时模式下由卡片表达单项保存态。
+   */
+  saving?: boolean
   /**
    * 错误信息。
    */
@@ -60,11 +64,11 @@ export type RelationSelectionDrawerProps<TItem> = {
   /**
    * 新增关系数量。
    */
-  addCount: number
+  addCount?: number
   /**
    * 移除关系数量。
    */
-  removeCount: number
+  removeCount?: number
   /**
    * priority 调整数量。
    */
@@ -72,7 +76,7 @@ export type RelationSelectionDrawerProps<TItem> = {
   /**
    * 是否存在未保存变更。
    */
-  hasChanges: boolean
+  hasChanges?: boolean
   /**
    * 抽屉开关回调。
    */
@@ -100,7 +104,7 @@ export type RelationSelectionDrawerProps<TItem> = {
   /**
    * 保存动作回调。
    */
-  onSave: () => Promise<void>
+  onSave?: () => Promise<void>
   /**
    * 候选项渲染函数。
    */
@@ -119,12 +123,13 @@ export function RelationSelectionDrawer<TItem>({
   selectionFilter,
   items,
   loading,
-  saving,
+  saveMode = 'manual',
+  saving = false,
   error,
-  addCount,
-  removeCount,
+  addCount = 0,
+  removeCount = 0,
   priorityUpdateCount = 0,
-  hasChanges,
+  hasChanges = false,
   onOpenChange,
   onKeywordChange,
   onStatusChange,
@@ -172,22 +177,35 @@ export function RelationSelectionDrawer<TItem>({
             <div className="grid gap-3">{items.map(renderItem)}</div>
           )}
         </div>
-        <DrawerFooter className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <RelationSelectionSummary addCount={addCount} removeCount={removeCount} priorityUpdateCount={priorityUpdateCount} />
-          <div className="flex justify-end gap-2">
+        {saveMode === 'manual' ? (
+          <DrawerFooter className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <RelationSelectionSummary addCount={addCount} removeCount={removeCount} priorityUpdateCount={priorityUpdateCount} />
+            <div className="flex justify-end gap-2">
+              {error && (
+                <Button variant="outline" onClick={onRetry}>
+                  重试
+                </Button>
+              )}
+              <Button variant="outline" onClick={() => onOpenChange(false)}>
+                取消
+              </Button>
+              <Button disabled={!hasChanges || saving || loading} onClick={() => void onSave?.()}>
+                {saving ? '保存中...' : '保存'}
+              </Button>
+            </div>
+          </DrawerFooter>
+        ) : (
+          <DrawerFooter className="flex justify-end gap-2">
             {error && (
               <Button variant="outline" onClick={onRetry}>
                 重试
               </Button>
             )}
             <Button variant="outline" onClick={() => onOpenChange(false)}>
-              取消
+              关闭
             </Button>
-            <Button disabled={!hasChanges || saving || loading} onClick={() => void onSave()}>
-              {saving ? '保存中...' : '保存'}
-            </Button>
-          </div>
-        </DrawerFooter>
+          </DrawerFooter>
+        )}
       </DrawerContent>
     </Drawer>
   )

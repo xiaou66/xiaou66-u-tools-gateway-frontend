@@ -1,12 +1,17 @@
 /**
  * 场景能力关系选择抽屉。
  *
- * 该组件维护场景已绑定能力集合和 priority 变更，保存时提交新增、移除和排序
- * 调整差异，避免用户在多个单项弹窗之间反复输入 ID。
+ * 该组件维护场景已绑定能力集合，并在勾选、取消勾选或修改 priority 时实时保存，
+ * 避免管理员关闭抽屉前忘记提交关系变化。
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { pageCapabilities } from '@/features/ai-config/api/capabilities'
-import { listScenarioCapabilityRelations, syncScenarioCapabilities } from '@/features/ai-config/api/relations'
+import {
+  bindScenarioCapability,
+  listScenarioCapabilityRelations,
+  unbindScenarioCapability,
+  updateScenarioCapabilityPriority,
+} from '@/features/ai-config/api/relations'
 import { RelationSelectionDrawer } from '@/features/ai-config/components/RelationSelectionDrawer'
 import type { SelectionFilter } from '@/features/ai-config/components/RelationSelectionToolbar'
 import type { AiCapability, AiScenario, CommonStatus } from '@/features/ai-config/types'
@@ -29,7 +34,7 @@ export type ScenarioCapabilitySelectionDrawerProps = {
    */
   onOpenChange: (open: boolean) => void
   /**
-   * 保存成功后的刷新回调。
+   * 保存成功后的刷新回调。实时保存成功后用于同步页面级数据。
    */
   onSaved: () => Promise<void>
 }
@@ -42,12 +47,10 @@ export function ScenarioCapabilitySelectionDrawer({ scenario, onOpenChange, onSa
   const [status, setStatus] = useState<CommonStatus | undefined>()
   const [selectionFilter, setSelectionFilter] = useState<SelectionFilter>('all')
   const [data, setData] = useState<PageResult<AiCapability>>({ list: [], total: 0 })
-  const [initialSelectedIds, setInitialSelectedIds] = useState<Set<number>>(new Set())
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
-  const [initialPriorities, setInitialPriorities] = useState<Map<number, number>>(new Map())
   const [priorities, setPriorities] = useState<Map<number, number>>(new Map())
   const [loading, setLoading] = useState(false)
-  const [saving, setSaving] = useState(false)
+  const [savingKey, setSavingKey] = useState('')
   const [error, setError] = useState('')
 
   const loadData = useCallback(async () => {
@@ -64,9 +67,7 @@ export function ScenarioCapabilitySelectionDrawer({ scenario, onOpenChange, onSa
       const nextSelectedIds = new Set(rels.map((rel) => rel.capabilityId))
       const nextPriorities = new Map(rels.map((rel) => [rel.capabilityId, rel.priority || DEFAULT_PRIORITY]))
       setData(nextData)
-      setInitialSelectedIds(nextSelectedIds)
       setSelectedIds(new Set(nextSelectedIds))
-      setInitialPriorities(nextPriorities)
       setPriorities(new Map(nextPriorities))
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载场景能力关系失败')
@@ -95,27 +96,32 @@ export function ScenarioCapabilitySelectionDrawer({ scenario, onOpenChange, onSa
     [data.list, selectedIds, selectionFilter],
   )
 
-  const addCapabilities = useMemo(
-    () =>
-      [...selectedIds]
-        .filter((id) => !initialSelectedIds.has(id))
-        .map((capabilityId) => ({ capabilityId, priority: priorities.get(capabilityId) ?? DEFAULT_PRIORITY })),
-    [initialSelectedIds, priorities, selectedIds],
-  )
-  const removeCapabilityIds = useMemo(
-    () => [...initialSelectedIds].filter((id) => !selectedIds.has(id)),
-    [initialSelectedIds, selectedIds],
-  )
-  const updatePriorities = useMemo(
-    () =>
-      [...selectedIds]
-        .filter((id) => initialSelectedIds.has(id))
-        .filter((id) => (priorities.get(id) ?? DEFAULT_PRIORITY) !== (initialPriorities.get(id) ?? DEFAULT_PRIORITY))
-        .map((capabilityId) => ({ capabilityId, priority: priorities.get(capabilityId) ?? DEFAULT_PRIORITY })),
-    [initialPriorities, initialSelectedIds, priorities, selectedIds],
-  )
+  /**
+   * 捕获当前关系快照，用于实时保存失败后只回滚本次操作。
+   */
+  const snapshotRelations = () => ({
+    selectedIds: new Set(selectedIds),
+    priorities: new Map(priorities),
+  })
 
-  const setChecked = (capabilityId: number, checked: boolean) => {
+  /**
+   * 恢复指定关系快照。
+   */
+  const restoreRelations = (snapshot: ReturnType<typeof snapshotRelations>) => {
+    setSelectedIds(snapshot.selectedIds)
+    setPriorities(snapshot.priorities)
+  }
+
+  /**
+   * 实时保存能力勾选状态。
+   */
+  const toggleCapability = async (capabilityId: number, checked: boolean) => {
+    if (!scenario || savingKey) {
+      return
+    }
+    const snapshot = snapshotRelations()
+    setSavingKey(`${checked ? 'bind' : 'unbind'}:${capabilityId}`)
+    setError('')
     setSelectedIds((current) => {
       const next = new Set(current)
       if (checked) {
@@ -132,22 +138,47 @@ export function ScenarioCapabilitySelectionDrawer({ scenario, onOpenChange, onSa
       }
       return next
     })
-  }
-
-  const save = async () => {
-    if (!scenario) {
-      return
-    }
-    setSaving(true)
-    setError('')
     try {
-      await syncScenarioCapabilities({ scenarioId: scenario.id, addCapabilities, removeCapabilityIds, updatePriorities })
-      onOpenChange(false)
+      if (checked) {
+        await bindScenarioCapability({
+          scenarioId: scenario.id,
+          capabilityId,
+          priority: priorities.get(capabilityId) ?? DEFAULT_PRIORITY,
+        })
+      } else {
+        await unbindScenarioCapability({ scenarioId: scenario.id, capabilityId })
+      }
+      await loadData()
       await onSaved()
     } catch (err) {
+      restoreRelations(snapshot)
       setError(err instanceof Error ? err.message : '保存场景能力关系失败')
     } finally {
-      setSaving(false)
+      setSavingKey('')
+    }
+  }
+
+  /**
+   * 实时保存场景能力 priority。
+   */
+  const savePriority = async (capabilityId: number, priority: number) => {
+    if (!scenario || !selectedIds.has(capabilityId) || savingKey) {
+      return
+    }
+    const nextPriority = Number.isNaN(priority) ? DEFAULT_PRIORITY : priority
+    const snapshot = snapshotRelations()
+    setSavingKey(`priority:${capabilityId}`)
+    setError('')
+    setPriorities((current) => new Map(current).set(capabilityId, nextPriority))
+    try {
+      await updateScenarioCapabilityPriority({ scenarioId: scenario.id, capabilityId, priority: nextPriority })
+      await loadData()
+      await onSaved()
+    } catch (err) {
+      restoreRelations(snapshot)
+      setError(err instanceof Error ? err.message : '保存场景能力优先级失败')
+    } finally {
+      setSavingKey('')
     }
   }
 
@@ -155,33 +186,29 @@ export function ScenarioCapabilitySelectionDrawer({ scenario, onOpenChange, onSa
     <RelationSelectionDrawer
       open={Boolean(scenario)}
       title={scenario ? `绑定能力：${scenario.name}` : '绑定能力'}
-      description="在完整能力候选池中维护当前场景默认推荐能力，保存时只提交关系差异。"
+      description="在完整能力候选池中维护当前场景默认推荐能力，勾选、取消或修改优先级即保存。"
       keyword={keyword}
       status={status}
       selectionFilter={selectionFilter}
       items={visibleItems}
       loading={loading}
-      saving={saving}
+      saveMode="realtime"
       error={error}
-      addCount={addCapabilities.length}
-      removeCount={removeCapabilityIds.length}
-      priorityUpdateCount={updatePriorities.length}
-      hasChanges={addCapabilities.length > 0 || removeCapabilityIds.length > 0 || updatePriorities.length > 0}
       onOpenChange={onOpenChange}
       onKeywordChange={setKeyword}
       onStatusChange={setStatus}
       onSelectionFilterChange={setSelectionFilter}
       onSearch={loadData}
       onRetry={loadData}
-      onSave={save}
       renderItem={(capability) => (
         <ScenarioCapabilityOptionCard
           key={capability.id}
           capability={capability}
           checked={selectedIds.has(capability.id)}
           priority={priorities.get(capability.id) ?? DEFAULT_PRIORITY}
-          onCheckedChange={(checked) => setChecked(capability.id, checked)}
-          onPriorityChange={(priority) => setPriorities((current) => new Map(current).set(capability.id, priority))}
+          loading={savingKey.endsWith(`:${capability.id}`)}
+          onCheckedChange={(checked) => void toggleCapability(capability.id, checked)}
+          onPriorityChange={(priority) => void savePriority(capability.id, priority)}
         />
       )}
     />

@@ -318,9 +318,13 @@ export type ScenarioCapabilityRelation = {
 }
 
 /**
- * 能力 priority 条目。
+ * Scenario 和 Capability priority 单项更新请求。
  */
-export type CapabilityPriorityItem = {
+export type ScenarioCapabilityPriorityUpdateRequest = {
+  /**
+   * 场景 ID。
+   */
+  scenarioId: number
   /**
    * 能力 ID。
    */
@@ -329,28 +333,6 @@ export type CapabilityPriorityItem = {
    * 场景内能力排序优先级。
    */
   priority: number
-}
-
-/**
- * Scenario 和 Capability 差异保存请求。
- */
-export type ScenarioCapabilitySyncRequest = {
-  /**
-   * 场景 ID。
-   */
-  scenarioId: number
-  /**
-   * 本次新增绑定的能力及 priority。
-   */
-  addCapabilities: CapabilityPriorityItem[]
-  /**
-   * 本次移除绑定的能力 ID。
-   */
-  removeCapabilityIds: number[]
-  /**
-   * 本次只调整 priority 的能力。
-   */
-  updatePriorities: CapabilityPriorityItem[]
 }
 
 /**

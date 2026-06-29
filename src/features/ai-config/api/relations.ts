@@ -1,8 +1,7 @@
 /**
  * AI 配置关系 API。
  *
- * 关系 API 同时保留单项绑定接口和抽屉批量差异保存接口。页面层负责维护
- * 临时选择状态，API 层只表达后端契约。
+ * 关系 API 保留项目场景批量保存能力，并为场景能力关系提供单项实时保存接口。
  */
 import { apiDelete, apiGet, apiPost, apiPut } from '@/shared/api/http'
 import type {
@@ -10,8 +9,8 @@ import type {
   ProjectScenarioRelation,
   ProjectScenarioSyncRequest,
   ScenarioCapabilityBindRequest,
+  ScenarioCapabilityPriorityUpdateRequest,
   ScenarioCapabilityRelation,
-  ScenarioCapabilitySyncRequest,
 } from '@/features/ai-config/types'
 
 /**
@@ -66,8 +65,8 @@ export function listScenarioCapabilityRelations(scenarioId: number): Promise<Sce
 }
 
 /**
- * 按差异保存 Scenario 和 Capability 关系。
+ * 实时更新 Scenario 和 Capability 关系 priority。
  */
-export function syncScenarioCapabilities(body: ScenarioCapabilitySyncRequest): Promise<boolean> {
-  return apiPut('/admin/ai/scenarios/capabilities/sync', body)
+export function updateScenarioCapabilityPriority(body: ScenarioCapabilityPriorityUpdateRequest): Promise<boolean> {
+  return apiPut('/admin/ai/scenarios/capabilities/priority', body)
 }

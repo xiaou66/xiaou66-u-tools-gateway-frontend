@@ -27,6 +27,10 @@ export type ScenarioCapabilityOptionCardProps = {
    */
   priority: number
   /**
+   * 当前卡片是否正在保存关系变化。
+   */
+  loading: boolean
+  /**
    * 勾选状态变化回调。
    */
   onCheckedChange: (checked: boolean) => void
@@ -43,13 +47,14 @@ export function ScenarioCapabilityOptionCard({
   capability,
   checked,
   priority,
+  loading,
   onCheckedChange,
   onPriorityChange,
 }: ScenarioCapabilityOptionCardProps) {
   return (
     <div className="grid gap-3 rounded-lg border border-border p-3">
       <label className="grid cursor-pointer grid-cols-[auto_1fr] gap-3">
-        <Checkbox checked={checked} onCheckedChange={(value) => onCheckedChange(Boolean(value))} />
+        <Checkbox checked={checked} disabled={loading} onCheckedChange={(value) => onCheckedChange(Boolean(value))} />
         <span className="grid gap-2">
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{capability.name}</span>
@@ -70,6 +75,7 @@ export function ScenarioCapabilityOptionCard({
             className="h-7 w-28"
             type="number"
             value={priority}
+            disabled={loading}
             onChange={(event) => onPriorityChange(Number(event.target.value || 0))}
           />
         </label>
