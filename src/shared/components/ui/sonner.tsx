@@ -11,12 +11,13 @@ import { Toaster as Sonner, type ToasterProps } from 'sonner'
  * 渲染全局 toast 容器。
  *
  * 当前项目没有独立主题 Provider，因此使用系统主题并通过语义 CSS 变量对齐
- * shadcn 视觉令牌，避免额外引入主题依赖。
+ * shadcn 视觉令牌；默认顶部居中展示，避免右下角提示被忽略。
  */
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme="system"
+      position="top-center"
       className="toaster group"
       style={
         {
