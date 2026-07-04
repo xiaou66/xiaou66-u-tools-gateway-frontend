@@ -6,14 +6,21 @@
  */
 import { RouterProvider } from 'react-router'
 import { router } from '@/app/routes/router'
+import { Toaster } from '@/shared/components/ui/sonner'
 
 /**
  * 渲染应用路由容器。
  *
- * 页面匹配与跳转状态由 React Router 管理，App 保持应用级装配职责。
+ * 页面匹配与跳转状态由 React Router 管理；Sonner 在根部挂载，确保配置页
+ * 的短生命周期操作反馈不占用页面主体布局。
  */
 function App() {
-  return <RouterProvider router={router} />
+  return (
+    <>
+      <RouterProvider router={router} />
+      <Toaster />
+    </>
+  )
 }
 
 export default App
