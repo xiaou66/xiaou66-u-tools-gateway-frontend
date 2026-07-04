@@ -1,20 +1,20 @@
 /**
  * 能力资源抽屉中的 Skill 候选卡片。
  *
- * 该卡片只表达 Skill 资源在当前能力中的绑定状态，实时保存由父组件控制。
+ * 该卡片只表达 InstalledSkill 资源在当前能力中的绑定状态，实时保存由父组件控制。
  */
-import type { AiSkill } from '@/features/ai-config/types'
+import type { InstalledSkill } from '@/features/ai-config/types'
 import { StatusBadge } from '@/features/ai-config/components/StatusBadge'
 import { Checkbox } from '@/shared/components/ui/checkbox'
 import { cn } from '@/shared/lib/utils'
-import { CONTENT_FORMAT_LABELS, SKILL_TYPE_LABELS } from '../../skills/components/skillLabels'
+import { SKILL_ORIGIN_LABELS } from '../../skills/components/skillLabels'
 
 /**
  * Skill 资源候选卡片属性。
  */
 export type CapabilitySkillResourceCardProps = {
-  /** Skill 候选资源。 */
-  skill: AiSkill
+  /** InstalledSkill 候选资源。 */
+  skill: InstalledSkill
   /** 当前 Skill 是否已绑定到能力。 */
   checked: boolean
   /** 当前卡片是否正在保存绑定变化。 */
@@ -63,16 +63,16 @@ export function CapabilitySkillResourceCard({ skill, checked, loading, onChecked
         <div className="flex min-w-0 items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="truncate text-sm font-medium leading-6">{skill.name}</div>
-            <div className="truncate font-mono text-xs text-muted-foreground">{skill.key}</div>
+            <div className="truncate font-mono text-xs text-muted-foreground">{skill.skillKey}</div>
           </div>
           <div className="shrink-0">
             <StatusBadge status={skill.status} />
           </div>
         </div>
         <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-          <span className="rounded-md bg-muted px-2 py-1">{SKILL_TYPE_LABELS[skill.type]}</span>
-          <span className="rounded-md bg-muted px-2 py-1">{skill.version}</span>
-          <span className="rounded-md bg-muted px-2 py-1">{CONTENT_FORMAT_LABELS[skill.contentFormat]}</span>
+          <span className="rounded-md bg-muted px-2 py-1">{SKILL_ORIGIN_LABELS[skill.originType]}</span>
+          <span className="rounded-md bg-muted px-2 py-1">Snapshot {skill.snapshotId || '-'}</span>
+          <span className="rounded-md bg-muted px-2 py-1">{skill.updateStatus || 'CURRENT'}</span>
         </div>
       </div>
     </div>

@@ -5,10 +5,10 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { bindCapabilityResource, listCapabilityResources, unbindCapabilityResource } from '@/features/ai-config/api/capabilities'
-import { pageSkills } from '@/features/ai-config/api/skills'
+import { listInstalledSkills } from '@/features/ai-config/api/skillDrafts'
 import { ResourceOptionSelect } from '@/features/ai-config/components/ResourceOptionSelect'
 import { ResourceStatusSelect } from '@/features/ai-config/components/ResourceStatusSelect'
-import type { AiCapability, AiSkill, CapabilityResourceRelation, CommonStatus } from '@/features/ai-config/types'
+import type { AiCapability, CapabilityResourceRelation, CommonStatus, InstalledSkill } from '@/features/ai-config/types'
 import { Segmented } from '@/shared/components/common/segmented'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
@@ -16,8 +16,6 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } f
 import { Input } from '@/shared/components/ui/input'
 import { Separator } from '@/shared/components/ui/separator'
 import { CapabilitySkillResourceCard } from './CapabilitySkillResourceCard'
-
-const PAGE_SIZE = 100
 
 const RESOURCE_TABS = ['SKILL', 'HTTP_TOOL', 'MCP_TOOL'] as const
 
@@ -62,7 +60,7 @@ export function CapabilityResourceDrawer({ capability, onOpenChange }: Capabilit
   const [keyword, setKeyword] = useState('')
   const [status, setStatus] = useState<CommonStatus | undefined>()
   const [selection, setSelection] = useState<SelectionFilter>('all')
-  const [skills, setSkills] = useState<AiSkill[]>([])
+  const [skills, setSkills] = useState<InstalledSkill[]>([])
   const [relations, setRelations] = useState<CapabilityResourceRelation[]>([])
   const [savingKey, setSavingKey] = useState('')
   const [error, setError] = useState('')
@@ -98,10 +96,14 @@ export function CapabilityResourceDrawer({ capability, onOpenChange }: Capabilit
     setError('')
     try {
       const [skillPage, resourceRelations] = await Promise.all([
-        pageSkills({ pageNo: 1, pageSize: PAGE_SIZE, keyword: keyword || undefined, status }),
+        listInstalledSkills(),
         listCapabilityResources(capability.id),
       ])
-      setSkills(skillPage.list)
+      setSkills(skillPage.filter((skill) => {
+        const matchedKeyword = !keyword || skill.name.includes(keyword) || skill.skillKey.includes(keyword)
+        const matchedStatus = status === undefined || skill.status === status
+        return matchedKeyword && matchedStatus
+      }))
       setRelations(resourceRelations)
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载能力资源失败')
@@ -115,7 +117,7 @@ export function CapabilityResourceDrawer({ capability, onOpenChange }: Capabilit
     void loadData()
   }, [loadData, open])
 
-  const toggleSkill = async (skill: AiSkill, checked: boolean) => {
+  const toggleSkill = async (skill: InstalledSkill, checked: boolean) => {
     if (!capability) {
       return
     }
@@ -139,7 +141,7 @@ export function CapabilityResourceDrawer({ capability, onOpenChange }: Capabilit
     }
   }
 
-  const nextRelations = (skill: AiSkill, checked: boolean) => {
+  const nextRelations = (skill: InstalledSkill, checked: boolean) => {
     if (!checked) {
       return relations.filter((item) => !(item.resourceType === 'SKILL' && item.resourceId === skill.id))
     }

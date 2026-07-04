@@ -1,108 +1,253 @@
 /**
  * Skill 配置页面。
  *
- * Skill 是返回给客户端阅读的提示词、SOP、工作流或知识内容。该页面只维护
- * 文档型能力内容，不负责执行外部工具调用。
+ * 页面只维护新 Skill Source 和 InstalledSkill 模型；旧普通 Skill CRUD 已被移除。
  */
 import { useCallback, useEffect, useState } from 'react'
-import { Plus } from 'lucide-react'
-import { createSkill, pageSkills, updateSkill, updateSkillStatus } from '@/features/ai-config/api/skills'
+import { GitBranchPlus } from 'lucide-react'
+import { listInstalledSkills } from '@/features/ai-config/api/skillDrafts'
+import {
+  applySkillSourceUpdate,
+  checkSkillSourceUpdate,
+  importGithubSkillSource,
+  listSkillSourceEntries,
+  listSkillSources,
+  rollbackSkillSource,
+} from '@/features/ai-config/api/skillSources'
 import { ResourcePageShell } from '@/features/ai-config/components/ResourcePageShell'
-import type { AiSkill, CommonStatus, SkillType } from '@/features/ai-config/types'
-import { STATUS_DISABLE, STATUS_ENABLE } from '@/features/ai-config/types'
+import type {
+  ImportGithubSkillSourceRequest,
+  InstalledSkill,
+  SkillEntry,
+  SkillSource,
+  SkillSourceDiff,
+} from '@/features/ai-config/types'
 import { Button } from '@/shared/components/ui/button'
-import type { PageResult } from '@/shared/api/types'
-import { SkillDialog, type SkillForm } from './components/SkillDialog'
-import { SkillTable } from './components/SkillTable'
-import { SkillToolbar } from './components/SkillToolbar'
+import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
+import { Segmented } from '@/shared/components/common/segmented'
+import { InstalledSkillPanel } from './components/InstalledSkillPanel'
+import { SkillSourceImportDialog } from './components/SkillSourceImportDialog'
+import { SkillSourcePanel } from './components/SkillSourcePanel'
+import { SkillUpdateDiffDrawer } from './components/SkillUpdateDiffDrawer'
 
-const PAGE_SIZE = 10
+type SkillView = 'sources' | 'installed'
 
-const emptyForm: SkillForm = {
-  key: '',
+const emptySourceForm: ImportGithubSkillSourceRequest = {
+  sourceKey: '',
   name: '',
-  type: 'PROMPT',
-  version: '1.0.0',
-  content: '',
-  contentFormat: 'MARKDOWN',
-  tagNames: [],
-  techStackNames: [],
+  repoUrl: '',
+  branchOrTag: 'main',
 }
 
 /**
  * 渲染 Skill 配置页。
  */
 export function SkillsPage() {
-  const [pageNo] = useState(1)
-  const [keyword, setKeyword] = useState('')
-  const [type, setType] = useState<SkillType | undefined>()
-  const [status, setStatus] = useState<CommonStatus | undefined>()
-  const [data, setData] = useState<PageResult<AiSkill>>({ list: [], total: 0 })
+  const [view, setView] = useState<SkillView>('sources')
+  const [sources, setSources] = useState<SkillSource[]>([])
+  const [sourceEntries, setSourceEntries] = useState<SkillEntry[]>([])
+  const [installedSkills, setInstalledSkills] = useState<InstalledSkill[]>([])
+  const [selectedSourceId, setSelectedSourceId] = useState<number | undefined>()
+  const [sourceLoading, setSourceLoading] = useState(false)
+  const [installedLoading, setInstalledLoading] = useState(false)
   const [error, setError] = useState('')
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [form, setForm] = useState<SkillForm>(emptyForm)
+  const [notice, setNotice] = useState('')
+  const [sourceDialogOpen, setSourceDialogOpen] = useState(false)
+  const [sourceSubmitting, setSourceSubmitting] = useState(false)
+  const [sourceForm, setSourceForm] = useState<ImportGithubSkillSourceRequest>(emptySourceForm)
+  const [diffDrawerOpen, setDiffDrawerOpen] = useState(false)
+  const [diff, setDiff] = useState<SkillSourceDiff | undefined>()
+  const [diffSource, setDiffSource] = useState<SkillSource | undefined>()
+  const [applying, setApplying] = useState(false)
 
-  const loadData = useCallback(async () => {
+  const loadSources = useCallback(async () => {
+    setSourceLoading(true)
     setError('')
     try {
-      setData(await pageSkills({ pageNo, pageSize: PAGE_SIZE, keyword: keyword || undefined, type, status }))
+      const nextSources = await listSkillSources()
+      setSources(nextSources)
+      if (!selectedSourceId && nextSources[0]) {
+        setSelectedSourceId(nextSources[0].id)
+        setSourceEntries(await listSkillSourceEntries(nextSources[0].id))
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : '加载技能失败')
+      setError(err instanceof Error ? err.message : '加载 Skill Source 失败')
+    } finally {
+      setSourceLoading(false)
     }
-  }, [keyword, pageNo, status, type])
+  }, [selectedSourceId])
+
+  const loadInstalledSkills = useCallback(async () => {
+    setInstalledLoading(true)
+    setError('')
+    try {
+      setInstalledSkills(await listInstalledSkills())
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '加载运行态 Skill 失败')
+    } finally {
+      setInstalledLoading(false)
+    }
+  }, [])
 
   useEffect(() => {
-    void loadData()
-  }, [loadData])
-
-  const openEditDialog = (skill: AiSkill) => {
-    setForm({ ...skill, tagNames: skill.tagNames || [], techStackNames: skill.techStackNames || [] })
-    setDialogOpen(true)
-  }
-
-  const submitForm = async () => {
-    if (form.id) {
-      await updateSkill({ ...form, id: form.id })
-    } else {
-      await createSkill(form)
+    if (view === 'sources') {
+      void loadSources()
     }
-    setDialogOpen(false)
-    await loadData()
+    if (view === 'installed') {
+      void loadInstalledSkills()
+    }
+  }, [loadInstalledSkills, loadSources, view])
+
+  const openSourceDialog = () => {
+    setSourceForm(emptySourceForm)
+    setSourceDialogOpen(true)
   }
 
-  const toggleStatus = async (skill: AiSkill) => {
-    await updateSkillStatus({ id: skill.id, status: skill.status === STATUS_ENABLE ? STATUS_DISABLE : STATUS_ENABLE })
-    await loadData()
+  const submitSourceForm = async () => {
+    setSourceSubmitting(true)
+    setError('')
+    setNotice('')
+    try {
+      await importGithubSkillSource(sourceForm)
+      setSourceDialogOpen(false)
+      setView('sources')
+      setNotice('Skill Source 已导入，可以在列表中查看条目并检查更新。')
+      await loadSources()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '导入 Skill Source 失败')
+    } finally {
+      setSourceSubmitting(false)
+    }
+  }
+
+  const selectSource = async (source: SkillSource) => {
+    setSelectedSourceId(source.id)
+    setError('')
+    try {
+      setSourceEntries(await listSkillSourceEntries(source.id))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '加载 Skill Entry 失败')
+    }
+  }
+
+  const checkUpdate = async (source: SkillSource) => {
+    setError('')
+    setNotice('')
+    try {
+      const nextDiff = await checkSkillSourceUpdate(source.id)
+      setDiff(nextDiff)
+      setDiffSource(source)
+      setDiffDrawerOpen(true)
+      await loadSources()
+      if (selectedSourceId === source.id) {
+        setSourceEntries(await listSkillSourceEntries(source.id))
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '检查 Skill Source 更新失败')
+    }
+  }
+
+  const applyDiff = async () => {
+    if (!diff || !diffSource?.id || !diff.targetCommitSha) {
+      return
+    }
+    setApplying(true)
+    setError('')
+    try {
+      const entryIds = diff.entries.map((entry) => entry.entryId).filter((entryId): entryId is number => typeof entryId === 'number')
+      await applySkillSourceUpdate({ sourceId: diffSource.id, targetCommitSha: diff.targetCommitSha, entryIds })
+      setDiffDrawerOpen(false)
+      setNotice('已应用选中的 Skill Entry 更新。')
+      await loadSources()
+      await loadInstalledSkills()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '应用更新失败')
+    } finally {
+      setApplying(false)
+    }
+  }
+
+  const rollbackInstalledSkill = async (skill: InstalledSkill) => {
+    setError('')
+    setNotice('')
+    try {
+      await rollbackSkillSource({ installedSkillId: skill.id })
+      setNotice('运行态 Skill 已回退到上一版。')
+      await loadInstalledSkills()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '回退运行态 Skill 失败')
+    }
+  }
+
+  const editDirectory = (skill: InstalledSkill) => {
+    setNotice(`${skill.name} 的目录编辑入口已定位；下一步会接文件树和 Monaco 编辑器。`)
   }
 
   return (
     <ResourcePageShell
       title="技能配置"
-      description="维护可返回给客户端阅读的提示词、SOP、工作流和知识内容。"
+      description="维护 GitHub Skill Source、同步条目和已安装运行态 Skill。"
       actions={
-        <Button
-          onClick={() => {
-            setForm(emptyForm)
-            setDialogOpen(true)
-          }}
-        >
-          <Plus data-icon="inline-start" />
-          创建技能
+        <Button variant="outline" onClick={openSourceDialog}>
+          <GitBranchPlus data-icon="inline-start" />
+          导入 Skill Source
         </Button>
       }
     >
-      <SkillToolbar
-        keyword={keyword}
-        type={type}
-        status={status}
-        onKeywordChange={setKeyword}
-        onTypeChange={setType}
-        onStatusChange={setStatus}
-        onSearch={loadData}
+      <div className="border-b border-border p-4">
+        <Segmented
+          value={view}
+          options={[
+            { label: 'Skill Sources', value: 'sources' },
+            { label: '运行态 Skills', value: 'installed' },
+          ]}
+          onChange={setView}
+          ariaLabel="技能配置视图"
+        />
+      </div>
+      {error && (
+        <div className="border-b border-border p-4">
+          <Alert variant="destructive">
+            <AlertTitle>操作失败</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        </div>
+      )}
+      {notice && (
+        <div className="border-b border-border p-4">
+          <Alert>
+            <AlertTitle>状态提示</AlertTitle>
+            <AlertDescription>{notice}</AlertDescription>
+          </Alert>
+        </div>
+      )}
+      {view === 'sources' && (
+        <SkillSourcePanel
+          sources={sources}
+          selectedSourceId={selectedSourceId}
+          entries={sourceEntries}
+          loading={sourceLoading}
+          onSelectSource={(source) => void selectSource(source)}
+          onCheckUpdate={(source) => void checkUpdate(source)}
+        />
+      )}
+      {view === 'installed' && (
+        <InstalledSkillPanel
+          skills={installedSkills}
+          loading={installedLoading}
+          onEditDirectory={editDirectory}
+          onRollback={(skill) => void rollbackInstalledSkill(skill)}
+        />
+      )}
+      <SkillSourceImportDialog
+        open={sourceDialogOpen}
+        form={sourceForm}
+        submitting={sourceSubmitting}
+        onOpenChange={setSourceDialogOpen}
+        onFormChange={setSourceForm}
+        onSubmit={submitSourceForm}
       />
-      {error && <div className="border-t border-border px-4 py-3 text-sm text-destructive">{error}</div>}
-      <SkillTable data={data} onEdit={openEditDialog} onToggleStatus={toggleStatus} />
-      <SkillDialog open={dialogOpen} form={form} onOpenChange={setDialogOpen} onFormChange={setForm} onSubmit={submitForm} />
+      <SkillUpdateDiffDrawer open={diffDrawerOpen} diff={diff} applying={applying} onOpenChange={setDiffDrawerOpen} onApply={applyDiff} />
     </ResourcePageShell>
   )
 }

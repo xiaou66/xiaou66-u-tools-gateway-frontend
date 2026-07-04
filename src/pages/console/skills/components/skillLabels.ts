@@ -1,27 +1,29 @@
 /**
  * Skill 页面展示文案。
  *
- * 技能类型和内容格式是 Skill 页面专属展示语义，当前只在技能配置页内复用。
+ * 这些标签用于 Source、Entry 和 InstalledSkill 列表展示，避免页面层散落状态文案。
  */
-import type { ContentFormat, SkillType } from '@/features/ai-config/types'
+import type { SkillOriginType, SkillSourceUpdateStatus } from '@/features/ai-config/types'
 
 /**
- * 技能类型展示文案。
+ * Skill Source 更新状态展示文案。
  */
-export const SKILL_TYPE_LABELS: Record<SkillType, string> = {
-  PROMPT: '提示词',
-  SOP: '操作规范',
-  WORKFLOW: '工作流',
-  KNOWLEDGE: '知识库',
-  CLIENT_INSTRUCTION: '客户端指令',
+export const SKILL_SOURCE_STATUS_LABELS: Record<SkillSourceUpdateStatus, string> = {
+  CURRENT: '最新',
+  WARNING: '有警告',
+  INVALID: '无效',
+  CHECK_FAILED: '检查失败',
+  VALID: '有效',
+  DUPLICATE: '重复',
+  UPDATE_AVAILABLE: '有更新',
+  CONFLICT: '冲突',
+  UPSTREAM_REMOVED: '远端删除',
 }
 
 /**
- * 内容格式展示文案。
+ * 运行态 Skill 来源展示文案。
  */
-export const CONTENT_FORMAT_LABELS: Record<ContentFormat, string> = {
-  MARKDOWN: 'Markdown',
-  YAML: 'YAML',
-  JSON: 'JSON',
-  TEXT: '纯文本',
+export const SKILL_ORIGIN_LABELS: Record<SkillOriginType, string> = {
+  SYNCED: '同步',
+  CUSTOM: '自建',
 }

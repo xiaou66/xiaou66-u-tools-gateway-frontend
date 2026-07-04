@@ -17,16 +17,6 @@ export const STATUS_ENABLE = 1
 export const STATUS_DISABLE = 0
 
 /**
- * Skill 类型选项。
- */
-export const SKILL_TYPES = ['PROMPT', 'SOP', 'WORKFLOW', 'KNOWLEDGE', 'CLIENT_INSTRUCTION'] as const
-
-/**
- * Skill 内容格式选项。
- */
-export const CONTENT_FORMATS = ['MARKDOWN', 'YAML', 'JSON', 'TEXT'] as const
-
-/**
  * Capability 风险等级选项。
  */
 export const RISK_LEVELS = ['low', 'medium', 'high', 'critical'] as const
@@ -40,16 +30,6 @@ export const CAPABILITY_RESOURCE_TYPES = ['SKILL', 'HTTP_TOOL', 'MCP_SERVER', 'M
  * 通用启用状态。
  */
 export type CommonStatus = typeof STATUS_ENABLE | typeof STATUS_DISABLE
-
-/**
- * Skill 类型。
- */
-export type SkillType = (typeof SKILL_TYPES)[number]
-
-/**
- * Skill 内容格式。
- */
-export type ContentFormat = (typeof CONTENT_FORMATS)[number]
 
 /**
  * Capability 风险等级。
@@ -164,48 +144,6 @@ export type AiScenarioUpdateRequest = AiScenarioCreateRequest & {
  */
 export type AiScenarioPageRequest = PageParam & {
   keyword?: string
-  status?: CommonStatus
-}
-
-/**
- * Skill 配置响应。
- */
-export type AiSkill = TagFields & {
-  id: number
-  key: string
-  name: string
-  type: SkillType
-  version: string
-  content: string
-  contentFormat: ContentFormat
-  status: CommonStatus
-}
-
-/**
- * Skill 创建请求。
- */
-export type AiSkillCreateRequest = TagFields & {
-  key: string
-  name: string
-  type: SkillType
-  version: string
-  content: string
-  contentFormat: ContentFormat
-}
-
-/**
- * Skill 更新请求。
- */
-export type AiSkillUpdateRequest = AiSkillCreateRequest & {
-  id: number
-}
-
-/**
- * Skill 分页查询请求。
- */
-export type AiSkillPageRequest = PageParam & {
-  keyword?: string
-  type?: SkillType
   status?: CommonStatus
 }
 
@@ -356,4 +294,221 @@ export type PreparedTaskContext = {
   availableCapabilities: Array<{ key: string; name: string; type: string; riskLevel: string }>
   blockedCapabilities: Array<{ key: string; name: string; riskLevel: string; reason: string }>
   instructions: string
+}
+
+/**
+ * Skill Source 来源类型。
+ */
+export type SkillSourceType = 'GITHUB' | 'LOCAL' | 'MANUAL'
+
+/**
+ * 运行态 Skill 来源类型。
+ */
+export type SkillOriginType = 'SYNCED' | 'CUSTOM'
+
+/**
+ * Skill Source 和 Entry 状态。
+ */
+export type SkillSourceUpdateStatus =
+  | 'CURRENT'
+  | 'WARNING'
+  | 'INVALID'
+  | 'CHECK_FAILED'
+  | 'VALID'
+  | 'DUPLICATE'
+  | 'UPDATE_AVAILABLE'
+  | 'CONFLICT'
+  | 'UPSTREAM_REMOVED'
+
+/**
+ * GitHub Skill Source 导入请求。
+ */
+export type ImportGithubSkillSourceRequest = {
+  sourceKey: string
+  name: string
+  repoUrl: string
+  branchOrTag: string
+}
+
+/**
+ * Skill Source 响应。
+ */
+export type SkillSource = {
+  id: number
+  sourceKey: string
+  name: string
+  sourceType: SkillSourceType
+  repoUrl?: string
+  branchOrTag?: string
+  currentCommitSha?: string
+  latestCommitSha?: string
+  manifestType?: 'CLAUDE_PLUGIN' | 'CODEX_PLUGIN' | 'NONE'
+  manifestPath?: string
+  adapterType?: 'CLAUDE_PLUGIN' | 'CODEX_PLUGIN' | 'RECURSIVE_SCAN'
+  scanStatus: SkillSourceUpdateStatus
+  lastScanReportId?: number
+}
+
+/**
+ * Skill Entry 响应。
+ */
+export type SkillEntry = {
+  id: number
+  sourceId: number
+  entryKey: string
+  name: string
+  description?: string
+  relativePath: string
+  declaredVersion?: string
+  metadataQuality?: string
+  issueStatus?: SkillSourceUpdateStatus
+  issueSummary?: string
+  latestSnapshotId?: number
+  installedSkillId?: number
+  updateStatus: SkillSourceUpdateStatus
+}
+
+/**
+ * 运行态 Skill 响应。
+ */
+export type InstalledSkill = {
+  id: number
+  skillKey: string
+  name: string
+  originType: SkillOriginType
+  editMode?: string
+  sourceId?: number
+  entryId?: number
+  snapshotId?: number
+  previousSnapshotId?: number
+  localStatus?: string
+  updateStatus?: SkillSourceUpdateStatus
+  status: CommonStatus
+}
+
+/**
+ * Skill 文件 diff。
+ */
+export type SkillFileDiff = {
+  relativePath: string
+  changeType: 'ADDED' | 'MODIFIED' | 'DELETED'
+  oldHash?: string
+  newHash?: string
+}
+
+/**
+ * Skill Entry diff。
+ */
+export type SkillEntryDiff = {
+  entryId?: number
+  entryKey: string
+  status: SkillSourceUpdateStatus | 'ADDED'
+  files: SkillFileDiff[]
+}
+
+/**
+ * Skill Source diff。
+ */
+export type SkillSourceDiff = {
+  sourceId: number
+  currentCommitSha?: string
+  targetCommitSha?: string
+  updateAvailable: boolean
+  entries: SkillEntryDiff[]
+}
+
+/**
+ * 应用 Skill Source 更新请求。
+ */
+export type ApplySkillSourceUpdateRequest = {
+  sourceId: number
+  targetCommitSha: string
+  entryIds: number[]
+}
+
+/**
+ * 回退运行态 Skill 请求。
+ */
+export type RollbackSkillSourceRequest = {
+  installedSkillId: number
+}
+
+/**
+ * 同步 Skill 文件覆盖请求。
+ */
+export type UpdateInstalledSkillFileRequest = {
+  installedSkillId: number
+  relativePath: string
+  textContent: string
+}
+
+/**
+ * 创建自建 Skill 草稿请求。
+ */
+export type CreateSkillDraftRequest = {
+  installedSkillId: number
+  origin?: 'MANUAL' | 'AI_GENERATED'
+}
+
+/**
+ * 保存自建 Skill 草稿文件请求。
+ */
+export type UpsertSkillDraftFileRequest = {
+  draftId: number
+  relativePath: string
+  textContent: string
+}
+
+/**
+ * 删除自建 Skill 草稿文件请求。
+ */
+export type DeleteSkillDraftFileRequest = {
+  draftId: number
+  relativePath: string
+}
+
+/**
+ * Runtime Manifest 响应。
+ */
+export type SkillRuntimeManifest = {
+  manifestEtag: string
+  contextFingerprint: string
+  policyVersion: string
+  expiresAt: string
+  revalidateAfter: string
+  skills: SkillRuntimeItem[]
+}
+
+/**
+ * Runtime Manifest 中的 Skill。
+ */
+export type SkillRuntimeItem = {
+  installedSkillId: number
+  skillKey: string
+  name: string
+  originType: SkillOriginType
+  snapshotId: number
+  directoryHash: string
+  files: SkillRuntimeFile[]
+  policy: SkillRuntimePolicy
+}
+
+/**
+ * Runtime Manifest 文件引用。
+ */
+export type SkillRuntimeFile = {
+  relativePath: string
+  contentHash: string
+  contentRef: string
+  sizeBytes: number
+  contentType: string
+  executable: boolean
+}
+
+/**
+ * Runtime 脚本执行策略。
+ */
+export type SkillRuntimePolicy = {
+  allowScripts: boolean
+  allowedPathsJson: string
 }
