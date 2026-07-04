@@ -4,7 +4,8 @@
  * 页面只维护新 Skill Source 和 InstalledSkill 模型；旧普通 Skill CRUD 已被移除。
  */
 import { useCallback, useEffect, useState } from 'react'
-import { GitBranchPlus } from 'lucide-react'
+import { GitBranchPlus, RefreshCw } from 'lucide-react'
+import { toast } from 'sonner'
 import { listInstalledSkills } from '@/features/ai-config/api/skillDrafts'
 import {
   applySkillSourceUpdate,
@@ -23,14 +24,14 @@ import type {
   SkillSourceDiff,
 } from '@/features/ai-config/types'
 import { Button } from '@/shared/components/ui/button'
-import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Segmented } from '@/shared/components/common/segmented'
 import { InstalledSkillPanel } from './components/InstalledSkillPanel'
 import { SkillSourceImportDialog } from './components/SkillSourceImportDialog'
 import { SkillSourcePanel } from './components/SkillSourcePanel'
-import { SkillUpdateDiffDrawer } from './components/SkillUpdateDiffDrawer'
 
 type SkillView = 'sources' | 'installed'
+
+type SkillSourceInlineState = 'idle' | 'checking' | 'current' | 'updateAvailable' | 'failed' | 'applying'
 
 const emptySourceForm: ImportGithubSkillSourceRequest = {
   sourceKey: '',
@@ -38,6 +39,11 @@ const emptySourceForm: ImportGithubSkillSourceRequest = {
   repoUrl: '',
   branchOrTag: 'main',
 }
+
+/**
+ * 提取可展示错误文案。
+ */
+const errorMessage = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback)
 
 /**
  * 渲染 Skill 配置页。
@@ -50,19 +56,44 @@ export function SkillsPage() {
   const [selectedSourceId, setSelectedSourceId] = useState<number | undefined>()
   const [sourceLoading, setSourceLoading] = useState(false)
   const [installedLoading, setInstalledLoading] = useState(false)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const [sourceDialogOpen, setSourceDialogOpen] = useState(false)
   const [sourceSubmitting, setSourceSubmitting] = useState(false)
   const [sourceForm, setSourceForm] = useState<ImportGithubSkillSourceRequest>(emptySourceForm)
-  const [diffDrawerOpen, setDiffDrawerOpen] = useState(false)
-  const [diff, setDiff] = useState<SkillSourceDiff | undefined>()
-  const [diffSource, setDiffSource] = useState<SkillSource | undefined>()
-  const [applying, setApplying] = useState(false)
+  const [checkingSourceIds, setCheckingSourceIds] = useState<Set<number>>(() => new Set())
+  const [applyingSourceIds, setApplyingSourceIds] = useState<Set<number>>(() => new Set())
+  const [sourceDiffs, setSourceDiffs] = useState<Record<number, SkillSourceDiff>>({})
+  const [sourceStates, setSourceStates] = useState<Record<number, SkillSourceInlineState>>({})
+
+  const setSourceState = useCallback((sourceId: number, state: SkillSourceInlineState) => {
+    setSourceStates((current) => ({ ...current, [sourceId]: state }))
+  }, [])
+
+  const addCheckingSource = useCallback((sourceId: number) => {
+    setCheckingSourceIds((current) => new Set(current).add(sourceId))
+  }, [])
+
+  const removeCheckingSource = useCallback((sourceId: number) => {
+    setCheckingSourceIds((current) => {
+      const next = new Set(current)
+      next.delete(sourceId)
+      return next
+    })
+  }, [])
+
+  const addApplyingSource = useCallback((sourceId: number) => {
+    setApplyingSourceIds((current) => new Set(current).add(sourceId))
+  }, [])
+
+  const removeApplyingSource = useCallback((sourceId: number) => {
+    setApplyingSourceIds((current) => {
+      const next = new Set(current)
+      next.delete(sourceId)
+      return next
+    })
+  }, [])
 
   const loadSources = useCallback(async () => {
     setSourceLoading(true)
-    setError('')
     try {
       const nextSources = await listSkillSources()
       setSources(nextSources)
@@ -71,7 +102,7 @@ export function SkillsPage() {
         setSourceEntries(await listSkillSourceEntries(nextSources[0].id))
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : '加载 Skill Source 失败')
+      toast.error(errorMessage(err, '加载 Skill Source 失败'))
     } finally {
       setSourceLoading(false)
     }
@@ -79,11 +110,10 @@ export function SkillsPage() {
 
   const loadInstalledSkills = useCallback(async () => {
     setInstalledLoading(true)
-    setError('')
     try {
       setInstalledSkills(await listInstalledSkills())
     } catch (err) {
-      setError(err instanceof Error ? err.message : '加载运行态 Skill 失败')
+      toast.error(errorMessage(err, '加载运行态 Skill 失败'))
     } finally {
       setInstalledLoading(false)
     }
@@ -105,16 +135,14 @@ export function SkillsPage() {
 
   const submitSourceForm = async () => {
     setSourceSubmitting(true)
-    setError('')
-    setNotice('')
     try {
       await importGithubSkillSource(sourceForm)
       setSourceDialogOpen(false)
       setView('sources')
-      setNotice('Skill Source 已导入，可以在列表中查看条目并检查更新。')
+      toast.success('Skill Source 已导入，可以在列表中查看条目并检查更新。')
       await loadSources()
     } catch (err) {
-      setError(err instanceof Error ? err.message : '导入 Skill Source 失败')
+      toast.error(errorMessage(err, '导入 Skill Source 失败'))
     } finally {
       setSourceSubmitting(false)
     }
@@ -122,65 +150,103 @@ export function SkillsPage() {
 
   const selectSource = async (source: SkillSource) => {
     setSelectedSourceId(source.id)
-    setError('')
     try {
       setSourceEntries(await listSkillSourceEntries(source.id))
     } catch (err) {
-      setError(err instanceof Error ? err.message : '加载 Skill Entry 失败')
+      toast.error(errorMessage(err, '加载 Skill Entry 失败'))
     }
   }
 
-  const checkUpdate = async (source: SkillSource) => {
-    setError('')
-    setNotice('')
+  const checkSingleSource = useCallback(async (source: SkillSource) => {
+    addCheckingSource(source.id)
+    setSourceState(source.id, 'checking')
     try {
       const nextDiff = await checkSkillSourceUpdate(source.id)
-      setDiff(nextDiff)
-      setDiffSource(source)
-      setDiffDrawerOpen(true)
+      setSourceDiffs((current) => ({ ...current, [source.id]: nextDiff }))
+      setSourceState(source.id, nextDiff.updateAvailable ? 'updateAvailable' : 'current')
+      return { source, diff: nextDiff, failed: false }
+    } catch (err) {
+      setSourceState(source.id, 'failed')
+      toast.error(`${source.name} 检查更新失败：${errorMessage(err, '未知错误')}`)
+      return { source, failed: true }
+    } finally {
+      removeCheckingSource(source.id)
+    }
+  }, [addCheckingSource, removeCheckingSource, setSourceState])
+
+  const checkAllSources = async () => {
+    if (sources.length === 0 || checkingSourceIds.size > 0) {
+      return
+    }
+    const results = await Promise.all(sources.map((source) => checkSingleSource(source)))
+    const failedCount = results.filter((result) => result.failed).length
+    const updateCount = results.filter((result) => result.diff?.updateAvailable).length
+    await loadSources()
+    if (selectedSourceId) {
+      setSourceEntries(await listSkillSourceEntries(selectedSourceId))
+    }
+    if (failedCount > 0) {
+      toast.info(`检查完成：${updateCount} 个来源有更新，${failedCount} 个来源检查失败。`)
+      return
+    }
+    toast.success(updateCount > 0 ? `检查完成：${updateCount} 个来源有更新。` : '检查完成：所有 Skill Source 均为最新。')
+  }
+
+  const applySourceUpdate = async (source: SkillSource) => {
+    let cachedDiff: SkillSourceDiff | undefined = sourceDiffs[source.id]
+    if (!cachedDiff?.targetCommitSha) {
+      const result = await checkSingleSource(source)
+      cachedDiff = result.diff
+    }
+    if (!cachedDiff?.targetCommitSha) {
+      toast.error('缺少目标版本，无法应用更新。请重新检查更新。')
+      setSourceState(source.id, 'failed')
+      return
+    }
+    const entryIds = cachedDiff.entries
+      .map((entry) => entry.entryId)
+      .filter((entryId): entryId is number => typeof entryId === 'number')
+    if (entryIds.length === 0) {
+      toast.error('没有可应用的 Skill Entry。')
+      setSourceState(source.id, 'current')
+      return
+    }
+    addApplyingSource(source.id)
+    setSourceState(source.id, 'applying')
+    try {
+      await applySkillSourceUpdate({ sourceId: source.id, targetCommitSha: cachedDiff.targetCommitSha, entryIds })
+      setSourceState(source.id, 'current')
+      setSourceDiffs((current) => {
+        const next = { ...current }
+        delete next[source.id]
+        return next
+      })
+      toast.success(`${source.name} 已应用更新。`)
       await loadSources()
+      await loadInstalledSkills()
       if (selectedSourceId === source.id) {
         setSourceEntries(await listSkillSourceEntries(source.id))
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : '检查 Skill Source 更新失败')
-    }
-  }
-
-  const applyDiff = async () => {
-    if (!diff || !diffSource?.id || !diff.targetCommitSha) {
-      return
-    }
-    setApplying(true)
-    setError('')
-    try {
-      const entryIds = diff.entries.map((entry) => entry.entryId).filter((entryId): entryId is number => typeof entryId === 'number')
-      await applySkillSourceUpdate({ sourceId: diffSource.id, targetCommitSha: diff.targetCommitSha, entryIds })
-      setDiffDrawerOpen(false)
-      setNotice('已应用选中的 Skill Entry 更新。')
-      await loadSources()
-      await loadInstalledSkills()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '应用更新失败')
+      setSourceState(source.id, 'updateAvailable')
+      toast.error(`${source.name} 应用更新失败：${errorMessage(err, '未知错误')}`)
     } finally {
-      setApplying(false)
+      removeApplyingSource(source.id)
     }
   }
 
   const rollbackInstalledSkill = async (skill: InstalledSkill) => {
-    setError('')
-    setNotice('')
     try {
       await rollbackSkillSource({ installedSkillId: skill.id })
-      setNotice('运行态 Skill 已回退到上一版。')
+      toast.success('运行态 Skill 已回退到上一版。')
       await loadInstalledSkills()
     } catch (err) {
-      setError(err instanceof Error ? err.message : '回退运行态 Skill 失败')
+      toast.error(errorMessage(err, '回退运行态 Skill 失败'))
     }
   }
 
   const editDirectory = (skill: InstalledSkill) => {
-    setNotice(`${skill.name} 的目录编辑入口已定位；下一步会接文件树和 Monaco 编辑器。`)
+    toast.info(`${skill.name} 的目录编辑入口已定位；下一步会接文件树和 Monaco 编辑器。`)
   }
 
   return (
@@ -194,7 +260,7 @@ export function SkillsPage() {
         </Button>
       }
     >
-      <div className="border-b border-border p-4">
+      <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
         <Segmented
           value={view}
           options={[
@@ -204,31 +270,24 @@ export function SkillsPage() {
           onChange={setView}
           ariaLabel="技能配置视图"
         />
+        {view === 'sources' && (
+          <Button variant="outline" disabled={sources.length === 0 || checkingSourceIds.size > 0} onClick={() => void checkAllSources()}>
+            <RefreshCw data-icon="inline-start" className={checkingSourceIds.size > 0 ? 'animate-spin' : undefined} />
+            {checkingSourceIds.size > 0 ? '正在检查' : '检查更新'}
+          </Button>
+        )}
       </div>
-      {error && (
-        <div className="border-b border-border p-4">
-          <Alert variant="destructive">
-            <AlertTitle>操作失败</AlertTitle>
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        </div>
-      )}
-      {notice && (
-        <div className="border-b border-border p-4">
-          <Alert>
-            <AlertTitle>状态提示</AlertTitle>
-            <AlertDescription>{notice}</AlertDescription>
-          </Alert>
-        </div>
-      )}
       {view === 'sources' && (
         <SkillSourcePanel
           sources={sources}
           selectedSourceId={selectedSourceId}
           entries={sourceEntries}
           loading={sourceLoading}
+          sourceStates={sourceStates}
+          checkingSourceIds={checkingSourceIds}
+          applyingSourceIds={applyingSourceIds}
           onSelectSource={(source) => void selectSource(source)}
-          onCheckUpdate={(source) => void checkUpdate(source)}
+          onApplyUpdate={(source) => void applySourceUpdate(source)}
         />
       )}
       {view === 'installed' && (
@@ -247,7 +306,6 @@ export function SkillsPage() {
         onFormChange={setSourceForm}
         onSubmit={submitSourceForm}
       />
-      <SkillUpdateDiffDrawer open={diffDrawerOpen} diff={diff} applying={applying} onOpenChange={setDiffDrawerOpen} onApply={applyDiff} />
     </ResourcePageShell>
   )
 }
