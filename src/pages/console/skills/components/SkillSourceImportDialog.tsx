@@ -3,6 +3,7 @@
  *
  * 该弹窗只负责公开 GitHub 来源导入，私有仓库凭证和本地目录来源后续再扩展。
  */
+import { Loader2 } from 'lucide-react'
 import type { ImportGithubSkillSourceRequest } from '@/features/ai-config/types'
 import { Button } from '@/shared/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/components/ui/dialog'
@@ -24,7 +25,7 @@ export type SkillSourceImportDialogProps = {
   /** 表单变化回调。 */
   onFormChange: (form: ImportGithubSkillSourceRequest) => void
   /** 提交回调。 */
-  onSubmit: () => Promise<void>
+  onSubmit: () => Promise<void | undefined>
 }
 
 /**
@@ -52,6 +53,7 @@ export function SkillSourceImportDialog({ open, form, submitting, onOpenChange, 
             取消
           </Button>
           <Button disabled={submitting} onClick={() => void onSubmit()}>
+            {submitting && <Loader2 data-icon="inline-start" className="animate-spin" />}
             {submitting ? '导入中' : '导入'}
           </Button>
         </DialogFooter>
