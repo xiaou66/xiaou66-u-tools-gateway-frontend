@@ -24,6 +24,7 @@ import type {
   SkillSourceDiff,
 } from '@/features/ai-config/types'
 import { Button } from '@/shared/components/ui/button'
+import { useSingleLoading } from '@/shared/hooks/useLoading'
 import { Segmented } from '@/shared/components/common/segmented'
 import { InstalledSkillPanel } from './components/InstalledSkillPanel'
 import { SkillSourceImportDialog } from './components/SkillSourceImportDialog'
@@ -57,7 +58,6 @@ export function SkillsPage() {
   const [sourceLoading, setSourceLoading] = useState(false)
   const [installedLoading, setInstalledLoading] = useState(false)
   const [sourceDialogOpen, setSourceDialogOpen] = useState(false)
-  const [sourceSubmitting, setSourceSubmitting] = useState(false)
   const [sourceForm, setSourceForm] = useState<ImportGithubSkillSourceRequest>(emptySourceForm)
   const [checkingSourceIds, setCheckingSourceIds] = useState<Set<number>>(() => new Set())
   const [applyingSourceIds, setApplyingSourceIds] = useState<Set<number>>(() => new Set())
@@ -133,8 +133,7 @@ export function SkillsPage() {
     setSourceDialogOpen(true)
   }
 
-  const submitSourceForm = async () => {
-    setSourceSubmitting(true)
+  const submitSourceForm = useCallback(async () => {
     try {
       await importGithubSkillSource(sourceForm)
       setSourceDialogOpen(false)
@@ -143,10 +142,10 @@ export function SkillsPage() {
       await loadSources()
     } catch (err) {
       toast.error(errorMessage(err, '导入 Skill Source 失败'))
-    } finally {
-      setSourceSubmitting(false)
     }
-  }
+  }, [loadSources, sourceForm])
+
+  const [submitSourceFormWithLoading, sourceSubmitting] = useSingleLoading(submitSourceForm)
 
   const selectSource = async (source: SkillSource) => {
     setSelectedSourceId(source.id)
@@ -304,7 +303,7 @@ export function SkillsPage() {
         submitting={sourceSubmitting}
         onOpenChange={setSourceDialogOpen}
         onFormChange={setSourceForm}
-        onSubmit={submitSourceForm}
+        onSubmit={submitSourceFormWithLoading}
       />
     </ResourcePageShell>
   )
