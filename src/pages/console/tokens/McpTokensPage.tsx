@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { KeyRound, Plus } from 'lucide-react'
 import { pageProjects } from '@/features/ai-config/api/projects'
 import { pageScenarios } from '@/features/ai-config/api/scenarios'
+import { listProjectScenarioRelations } from '@/features/ai-config/api/relations'
 import { deleteMcpToken, disableMcpToken, listMcpTokens } from '@/features/ai-config/api/mcpTokens'
 import { ResourcePageShell } from '@/features/ai-config/components/ResourcePageShell'
 import { StatusBadge } from '@/features/ai-config/components/StatusBadge'
@@ -25,6 +26,7 @@ export function McpTokensPage() {
   const [tokens, setTokens] = useState<AiMcpAccessToken[]>([])
   const [projects, setProjects] = useState<AiProject[]>([])
   const [scenarios, setScenarios] = useState<AiScenario[]>([])
+  const [scenarioIdsByProject, setScenarioIdsByProject] = useState<Record<number, number[]>>({})
   const [form, setForm] = useState<McpTokenForm>(emptyForm)
   const [created, setCreated] = useState<CreatedMcpAccessToken | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -44,6 +46,13 @@ export function McpTokensPage() {
       setTokens(tokenList)
       setProjects(projectPage.list)
       setScenarios(scenarioPage.list)
+      const relationEntries = await Promise.all(
+        projectPage.list.map(async (project) => [
+          project.id,
+          (await listProjectScenarioRelations(project.id)).map((relation) => relation.scenarioId),
+        ] as const),
+      )
+      setScenarioIdsByProject(Object.fromEntries(relationEntries))
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载 MCP Token 失败')
     }
@@ -97,6 +106,7 @@ export function McpTokensPage() {
               <TableHead>项目</TableHead>
               <TableHead>场景</TableHead>
               <TableHead>状态</TableHead>
+              <TableHead>过期时间</TableHead>
               <TableHead>最近使用</TableHead>
               <TableHead className="text-right">操作</TableHead>
             </TableRow>
@@ -104,7 +114,7 @@ export function McpTokensPage() {
           <TableBody>
             {tokens.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="h-32 text-center text-sm text-muted-foreground">
+                <TableCell colSpan={7} className="h-32 text-center text-sm text-muted-foreground">
                   暂无 MCP Token。
                 </TableCell>
               </TableRow>
@@ -122,6 +132,7 @@ export function McpTokensPage() {
                   <TableCell>
                     <StatusBadge status={token.status} />
                   </TableCell>
+                  <TableCell>{token.expiresAt || '永不过期'}</TableCell>
                   <TableCell>
                     <div className="flex flex-col text-sm">
                       <span>{token.lastUsedTime || '-'}</span>
@@ -156,6 +167,7 @@ export function McpTokensPage() {
         created={created}
         projects={projects}
         scenarios={scenarios}
+        scenarioIdsByProject={scenarioIdsByProject}
         onOpenChange={closeDialog}
         onFormChange={setForm}
         onCreated={setCreated}

@@ -63,6 +63,7 @@ export type UpdateStatusRequest = {
    * 新状态。
    */
   status: CommonStatus
+  expiresAt?: string
 }
 
 /**
@@ -270,6 +271,7 @@ export type AiMcpAccessToken = {
   projectId: number
   scenarioId?: number
   status: CommonStatus
+  expiresAt?: string
   createTime?: string
   lastUsedTime?: string
   lastUsedIp?: string
@@ -282,6 +284,7 @@ export type AiMcpAccessTokenCreateRequest = {
   name: string
   projectId: number
   scenarioId?: number
+  expiresAt?: string
 }
 
 /**
