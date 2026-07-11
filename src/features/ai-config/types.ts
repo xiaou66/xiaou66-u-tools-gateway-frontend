@@ -29,7 +29,7 @@ export const CAPABILITY_RESOURCE_TYPES = ['SKILL', 'HTTP_TOOL', 'MCP_SERVER', 'M
 /**
  * 外部 MCP Server transport 类型。
  */
-export const MCP_TRANSPORTS = ['HTTP', 'SSE', 'STREAMABLE_HTTP', 'STDIO'] as const
+export const MCP_TRANSPORTS = ['STREAMABLE_HTTP', 'SSE'] as const
 
 /**
  * 通用启用状态。
@@ -205,6 +205,7 @@ export type AiMcpServer = {
   transport: McpTransport
   endpoint?: string
   configJson?: string
+  credentialConfigured: boolean
   riskLevel: RiskLevel
   status: CommonStatus
   lastSyncTime?: string
@@ -247,6 +248,17 @@ export type AiMcpServerCreateRequest = {
  */
 export type AiMcpServerUpdateRequest = AiMcpServerCreateRequest & {
   id: number
+  clearCredential?: boolean
+}
+
+/**
+ * MCP Server 物理删除影响统计。
+ */
+export type AiMcpServerDeleteImpact = {
+  toolCount: number
+  serverRelationCount: number
+  toolRelationCount: number
+  affectedCapabilityCount: number
 }
 
 /**

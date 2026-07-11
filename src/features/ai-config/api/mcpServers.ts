@@ -1,11 +1,12 @@
 /**
  * 外部 MCP Server 管理 API。
  */
-import { apiGet, apiPost, apiPut } from '@/shared/api/http'
+import { apiDelete, apiGet, apiPost, apiPut } from '@/shared/api/http'
 import type { PageResult } from '@/shared/api/types'
 import type {
   AiMcpServer,
   AiMcpServerCreateRequest,
+  AiMcpServerDeleteImpact,
   AiMcpServerUpdateRequest,
   AiMcpTool,
   UpdateStatusRequest,
@@ -51,4 +52,18 @@ export function syncMcpServerTools(serverId: number): Promise<boolean> {
  */
 export function listMcpTools(serverId: number): Promise<AiMcpTool[]> {
   return apiGet('/admin/ai/mcp-servers/tools', { serverId })
+}
+
+/**
+ * 查询物理删除影响范围。
+ */
+export function getMcpServerDeleteImpact(id: number): Promise<AiMcpServerDeleteImpact> {
+  return apiGet('/admin/ai/mcp-servers/delete-impact', { id })
+}
+
+/**
+ * 确认后物理删除 Server、工具快照和 Capability 关系。
+ */
+export function deleteMcpServer(id: number): Promise<boolean> {
+  return apiDelete('/admin/ai/mcp-servers/delete', { query: { id } })
 }

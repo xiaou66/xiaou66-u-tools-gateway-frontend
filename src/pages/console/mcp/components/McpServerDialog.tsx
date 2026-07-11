@@ -4,6 +4,7 @@
 import { MCP_TRANSPORTS, RISK_LEVELS, type AiMcpServerCreateRequest, type McpTransport, type RiskLevel } from '@/features/ai-config/types'
 import { RISK_LEVEL_LABELS } from '@/pages/console/capabilities/components/capabilityLabels'
 import { Button } from '@/shared/components/ui/button'
+import { Checkbox } from '@/shared/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -22,6 +23,8 @@ import { Textarea } from '@/shared/components/ui/textarea'
  */
 export type McpServerForm = AiMcpServerCreateRequest & {
   id?: number
+  credentialConfigured?: boolean
+  clearCredential?: boolean
 }
 
 export type McpServerDialogProps = {
@@ -113,13 +116,29 @@ export function McpServerDialog({ open, form, onOpenChange, onFormChange, onSubm
             />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="mcp-server-credential">凭证密文 JSON</Label>
+            <Label htmlFor="mcp-server-credential">凭证 Header JSON</Label>
             <Textarea
               id="mcp-server-credential"
               value={form.encryptedCredentialJson || ''}
               className="min-h-28 font-mono text-xs"
+              disabled={Boolean(form.clearCredential)}
+              placeholder={'{"headers":{"Authorization":"Bearer ..."}}'}
               onChange={(event) => setField('encryptedCredentialJson', event.target.value)}
             />
+            <p className="text-xs text-muted-foreground">
+              {form.id && form.credentialConfigured
+                ? '已保存凭证。留空表示保留原值。'
+                : '仅接受 headers 对象，保存后不会回显原值。'}
+            </p>
+            {form.id && form.credentialConfigured && (
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={Boolean(form.clearCredential)}
+                  onCheckedChange={(checked) => setField('clearCredential', checked === true)}
+                />
+                清除已保存凭证
+              </label>
+            )}
           </div>
         </div>
         <DialogFooter showCloseButton>
