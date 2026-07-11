@@ -23,7 +23,7 @@ const apiFetch = ofetch.create({
     }
 
     const headers = new Headers(options.headers)
-    headers.set('Authorization', `Bearer ${token}`)
+    headers.set('token', token)
     options.headers = headers
   },
   onResponseError({ response }) {

@@ -7,10 +7,12 @@
 import { Navigate, createBrowserRouter } from 'react-router'
 import { ConsoleLayout } from '@/pages/console/ConsoleLayout'
 import { CapabilitiesPage } from '@/pages/console/capabilities/CapabilitiesPage'
+import { McpServersPage } from '@/pages/console/mcp/McpServersPage'
 import { PrepareContextPage } from '@/pages/console/prepare/PrepareContextPage'
 import { ProjectsPage } from '@/pages/console/projects/ProjectsPage'
 import { ScenariosPage } from '@/pages/console/scenarios/ScenariosPage'
 import { SkillsPage } from '@/pages/console/skills/SkillsPage'
+import { McpTokensPage } from '@/pages/console/tokens/McpTokensPage'
 import { LoginPage } from '@/pages/login/LoginPage'
 import { NotFoundPage } from '@/pages/not-found/NotFoundPage'
 
@@ -37,6 +39,8 @@ export const router = createBrowserRouter([
       { path: 'scenarios', element: <ScenariosPage /> },
       { path: 'skills', element: <SkillsPage /> },
       { path: 'capabilities', element: <CapabilitiesPage /> },
+      { path: 'mcp-servers', element: <McpServersPage /> },
+      { path: 'mcp-tokens', element: <McpTokensPage /> },
       { path: 'prepare', element: <PrepareContextPage /> },
     ],
   },

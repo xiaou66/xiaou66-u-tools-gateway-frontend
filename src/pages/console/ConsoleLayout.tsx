@@ -12,8 +12,10 @@ import {
   ChevronLeft,
   ClipboardList,
   FolderKanban,
+  KeyRound,
   LogOut,
   Route,
+  ServerCog,
   ShieldCheck,
 } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
@@ -25,6 +27,8 @@ const navItems = [
   { to: '/console/scenarios', label: '场景配置', icon: Route },
   { to: '/console/skills', label: '技能配置', icon: BrainCircuit },
   { to: '/console/capabilities', label: '能力配置', icon: Boxes },
+  { to: '/console/mcp-servers', label: 'MCP Server', icon: ServerCog },
+  { to: '/console/mcp-tokens', label: 'MCP Token', icon: KeyRound },
   { to: '/console/prepare', label: '上下文调试', icon: ClipboardList },
 ]
 

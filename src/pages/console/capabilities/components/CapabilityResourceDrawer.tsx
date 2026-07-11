@@ -5,13 +5,16 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { bindCapabilityResource, listCapabilityResources, unbindCapabilityResource } from '@/features/ai-config/api/capabilities'
+import { listMcpTools, pageMcpServers } from '@/features/ai-config/api/mcpServers'
 import { listInstalledSkills } from '@/features/ai-config/api/skillDrafts'
 import { ResourceOptionSelect } from '@/features/ai-config/components/ResourceOptionSelect'
 import { ResourceStatusSelect } from '@/features/ai-config/components/ResourceStatusSelect'
-import type { AiCapability, CapabilityResourceRelation, CommonStatus, InstalledSkill } from '@/features/ai-config/types'
+import { StatusBadge } from '@/features/ai-config/components/StatusBadge'
+import type { AiCapability, AiMcpServer, AiMcpTool, CapabilityResourceRelation, CommonStatus, InstalledSkill } from '@/features/ai-config/types'
 import { Segmented } from '@/shared/components/common/segmented'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
+import { Checkbox } from '@/shared/components/ui/checkbox'
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/shared/components/ui/drawer'
 import { Input } from '@/shared/components/ui/input'
 import { Separator } from '@/shared/components/ui/separator'
@@ -61,6 +64,8 @@ export function CapabilityResourceDrawer({ capability, onOpenChange }: Capabilit
   const [status, setStatus] = useState<CommonStatus | undefined>()
   const [selection, setSelection] = useState<SelectionFilter>('all')
   const [skills, setSkills] = useState<InstalledSkill[]>([])
+  const [mcpServers, setMcpServers] = useState<AiMcpServer[]>([])
+  const [mcpToolsByServer, setMcpToolsByServer] = useState<Record<number, AiMcpTool[]>>({})
   const [relations, setRelations] = useState<CapabilityResourceRelation[]>([])
   const [savingKey, setSavingKey] = useState('')
   const [error, setError] = useState('')
@@ -72,7 +77,19 @@ export function CapabilityResourceDrawer({ capability, onOpenChange }: Capabilit
     [relations],
   )
 
-  const selectedCount = relations.filter((item) => item.resourceType === activeTab).length
+  const mcpServerRelationIds = useMemo(
+    () => new Set(relations.filter((item) => item.resourceType === 'MCP_SERVER').map((item) => item.resourceId)),
+    [relations],
+  )
+
+  const mcpToolRelationIds = useMemo(
+    () => new Set(relations.filter((item) => item.resourceType === 'MCP_TOOL').map((item) => item.resourceId)),
+    [relations],
+  )
+
+  const selectedCount = activeTab === 'MCP_TOOL'
+    ? mcpServerRelationIds.size + mcpToolRelationIds.size
+    : relations.filter((item) => item.resourceType === activeTab).length
 
   const visibleSkills = useMemo(
     () =>
@@ -89,6 +106,29 @@ export function CapabilityResourceDrawer({ capability, onOpenChange }: Capabilit
     [selection, skillRelationIds, skills],
   )
 
+  const visibleMcpServers = useMemo(
+    () =>
+      mcpServers.filter((server) => {
+        const serverSelected = mcpServerRelationIds.has(server.id)
+        const tools = mcpToolsByServer[server.id] || []
+        const toolSelected = tools.some((tool) => mcpToolRelationIds.has(tool.id))
+        const selected = serverSelected || toolSelected
+        const matchedKeyword = !keyword || server.name.includes(keyword) || server.key.includes(keyword)
+        const matchedStatus = status === undefined || server.status === status
+        if (!matchedKeyword || !matchedStatus) {
+          return false
+        }
+        if (selection === 'selected') {
+          return selected
+        }
+        if (selection === 'unselected') {
+          return !selected
+        }
+        return true
+      }),
+    [keyword, mcpServerRelationIds, mcpServers, mcpToolRelationIds, mcpToolsByServer, selection, status],
+  )
+
   const loadData = useCallback(async () => {
     if (!capability) {
       return
@@ -99,11 +139,15 @@ export function CapabilityResourceDrawer({ capability, onOpenChange }: Capabilit
         listInstalledSkills(),
         listCapabilityResources(capability.id),
       ])
+      const serverPage = await pageMcpServers({ pageNo: 1, pageSize: 100 })
+      const toolPairs = await Promise.all(serverPage.list.map(async (server) => [server.id, await listMcpTools(server.id)] as const))
       setSkills(skillPage.filter((skill) => {
         const matchedKeyword = !keyword || skill.name.includes(keyword) || skill.skillKey.includes(keyword)
         const matchedStatus = status === undefined || skill.status === status
         return matchedKeyword && matchedStatus
       }))
+      setMcpServers(serverPage.list)
+      setMcpToolsByServer(Object.fromEntries(toolPairs))
       setRelations(resourceRelations)
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载能力资源失败')
@@ -141,6 +185,30 @@ export function CapabilityResourceDrawer({ capability, onOpenChange }: Capabilit
     }
   }
 
+  const toggleMcpResource = async (resourceType: 'MCP_SERVER' | 'MCP_TOOL', resourceId: number, checked: boolean) => {
+    if (!capability) {
+      return
+    }
+    const currentSavingKey = `${resourceType}:${resourceId}`
+    const previous = relations
+    setSavingKey(currentSavingKey)
+    setError('')
+    setRelations(nextResourceRelations(resourceType, resourceId, checked))
+    try {
+      if (checked) {
+        await bindCapabilityResource({ capabilityId: capability.id, resourceType, resourceId })
+      } else {
+        await unbindCapabilityResource({ capabilityId: capability.id, resourceType, resourceId })
+      }
+      await loadData()
+    } catch (err) {
+      setRelations(previous)
+      setError(err instanceof Error ? err.message : '保存资源绑定失败')
+    } finally {
+      setSavingKey('')
+    }
+  }
+
   const nextRelations = (skill: InstalledSkill, checked: boolean) => {
     if (!checked) {
       return relations.filter((item) => !(item.resourceType === 'SKILL' && item.resourceId === skill.id))
@@ -160,6 +228,24 @@ export function CapabilityResourceDrawer({ capability, onOpenChange }: Capabilit
     ]
   }
 
+  const nextResourceRelations = (resourceType: 'MCP_SERVER' | 'MCP_TOOL', resourceId: number, checked: boolean) => {
+    if (!checked) {
+      return relations.filter((item) => !(item.resourceType === resourceType && item.resourceId === resourceId))
+    }
+    if (relations.some((item) => item.resourceType === resourceType && item.resourceId === resourceId)) {
+      return relations
+    }
+    return [
+      ...relations,
+      {
+        resourceType,
+        resourceId,
+        priority: relations.filter((item) => item.resourceType === resourceType).length,
+        required: false,
+      },
+    ]
+  }
+
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent className="max-w-6xl">
@@ -173,7 +259,7 @@ export function CapabilityResourceDrawer({ capability, onOpenChange }: Capabilit
             </div>
             <div className="mr-5 flex shrink-0 flex-wrap gap-2">
               <Badge variant="secondary">已选 {selectedCount}</Badge>
-              <Badge variant="outline">候选 {activeTab === 'SKILL' ? visibleSkills.length : 0}</Badge>
+              <Badge variant="outline">候选 {activeTab === 'SKILL' ? visibleSkills.length : visibleMcpServers.length}</Badge>
             </div>
           </div>
         </DrawerHeader>
@@ -238,10 +324,72 @@ export function CapabilityResourceDrawer({ capability, onOpenChange }: Capabilit
               )}
             </>
           )}
-          {activeTab !== 'SKILL' && (
+          {activeTab === 'MCP_TOOL' && (
+            <>
+              <div className="flex items-center justify-between gap-3 border-b px-4 py-3 text-sm">
+                <span className="font-medium">MCP Server / Tool</span>
+                <span className="text-muted-foreground">已绑定 {selectedCount} 项，当前候选 {visibleMcpServers.length} 个 Server</span>
+              </div>
+              {visibleMcpServers.length === 0 ? (
+                <div className="flex min-h-[280px] flex-col items-center justify-center gap-2 px-4 py-10 text-center">
+                  <div className="text-sm font-medium">暂无匹配 MCP Server</div>
+                  <div className="max-w-sm text-sm text-muted-foreground">同步外部 MCP Server 工具后可在此绑定。</div>
+                </div>
+              ) : (
+                <div className="grid gap-4 p-4">
+                  {visibleMcpServers.map((server) => {
+                    const serverChecked = mcpServerRelationIds.has(server.id)
+                    const tools = mcpToolsByServer[server.id] || []
+                    return (
+                      <div key={server.id} className="rounded-lg border bg-card p-4">
+                        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                          <label className="flex min-w-0 items-start gap-3">
+                            <Checkbox
+                              checked={serverChecked}
+                              disabled={savingKey === `MCP_SERVER:${server.id}`}
+                              onCheckedChange={(checked) => void toggleMcpResource('MCP_SERVER', server.id, Boolean(checked))}
+                            />
+                            <span className="min-w-0">
+                              <span className="block truncate text-sm font-medium">{server.name}</span>
+                              <span className="block truncate text-xs text-muted-foreground">{server.key}</span>
+                            </span>
+                          </label>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <StatusBadge status={server.status} />
+                            <Badge variant="outline">{server.transport}</Badge>
+                          </div>
+                        </div>
+                        <div className="mt-4 grid gap-2 md:grid-cols-2">
+                          {tools.map((tool) => {
+                            const checked = serverChecked || mcpToolRelationIds.has(tool.id)
+                            return (
+                              <label key={tool.id} className="flex items-start gap-3 rounded-md border bg-background p-3">
+                                <Checkbox
+                                  checked={checked}
+                                  disabled={serverChecked || savingKey === `MCP_TOOL:${tool.id}`}
+                                  onCheckedChange={(nextChecked) => void toggleMcpResource('MCP_TOOL', tool.id, Boolean(nextChecked))}
+                                />
+                                <span className="min-w-0">
+                                  <span className="block truncate text-sm font-medium">{tool.exposedName}</span>
+                                  <span className="block truncate text-xs text-muted-foreground">
+                                    {serverChecked ? '已通过 Server 授权' : tool.name}
+                                  </span>
+                                </span>
+                              </label>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </>
+          )}
+          {activeTab === 'HTTP_TOOL' && (
             <div className="flex min-h-[360px] flex-col items-center justify-center gap-2 px-4 py-10 text-center">
               <div className="text-sm font-medium">{TAB_LABELS[activeTab]} 后续阶段启用</div>
-              <div className="max-w-sm text-sm text-muted-foreground">当前版本先完成 Skill 组合，HTTP 工具和 MCP 工具沿用同一选择结构扩展。</div>
+              <div className="max-w-sm text-sm text-muted-foreground">当前版本先完成 Skill 和 MCP 工具组合，HTTP 工具沿用同一选择结构扩展。</div>
             </div>
           )}
         </div>

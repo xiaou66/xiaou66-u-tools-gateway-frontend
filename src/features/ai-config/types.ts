@@ -27,6 +27,11 @@ export const RISK_LEVELS = ['low', 'medium', 'high', 'critical'] as const
 export const CAPABILITY_RESOURCE_TYPES = ['SKILL', 'HTTP_TOOL', 'MCP_SERVER', 'MCP_TOOL'] as const
 
 /**
+ * 外部 MCP Server transport 类型。
+ */
+export const MCP_TRANSPORTS = ['HTTP', 'SSE', 'STREAMABLE_HTTP', 'STDIO'] as const
+
+/**
  * 通用启用状态。
  */
 export type CommonStatus = typeof STATUS_ENABLE | typeof STATUS_DISABLE
@@ -40,6 +45,11 @@ export type RiskLevel = (typeof RISK_LEVELS)[number]
  * 能力资源类型。
  */
 export type CapabilityResourceType = (typeof CAPABILITY_RESOURCE_TYPES)[number]
+
+/**
+ * 外部 MCP Server transport。
+ */
+export type McpTransport = (typeof MCP_TRANSPORTS)[number]
 
 /**
  * 通用状态更新请求。
@@ -183,6 +193,90 @@ export type AiCapabilityPageRequest = PageParam & {
   keyword?: string
   riskLevel?: RiskLevel
   status?: CommonStatus
+}
+
+/**
+ * 外部 MCP Server 配置响应。
+ */
+export type AiMcpServer = {
+  id: number
+  key: string
+  name: string
+  transport: McpTransport
+  endpoint?: string
+  configJson?: string
+  riskLevel: RiskLevel
+  status: CommonStatus
+  lastSyncTime?: string
+  lastSyncStatus?: string
+  lastSyncError?: string
+}
+
+/**
+ * 外部 MCP Tool 快照。
+ */
+export type AiMcpTool = {
+  id: number
+  serverId: number
+  name: string
+  exposedName: string
+  displayName?: string
+  description?: string
+  inputSchemaJson?: string
+  riskLevel: RiskLevel
+  status: CommonStatus
+  syncState: 'CURRENT' | 'REMOVED' | 'WARNING'
+  lastSyncTime?: string
+}
+
+/**
+ * 外部 MCP Server 创建请求。
+ */
+export type AiMcpServerCreateRequest = {
+  key: string
+  name: string
+  transport: McpTransport
+  endpoint?: string
+  configJson?: string
+  encryptedCredentialJson?: string
+  riskLevel: RiskLevel
+}
+
+/**
+ * 外部 MCP Server 更新请求。
+ */
+export type AiMcpServerUpdateRequest = AiMcpServerCreateRequest & {
+  id: number
+}
+
+/**
+ * 用户 MCP Access Token 元数据。
+ */
+export type AiMcpAccessToken = {
+  id: number
+  name: string
+  projectId: number
+  scenarioId?: number
+  status: CommonStatus
+  createTime?: string
+  lastUsedTime?: string
+  lastUsedIp?: string
+}
+
+/**
+ * 创建用户 MCP Access Token 请求。
+ */
+export type AiMcpAccessTokenCreateRequest = {
+  name: string
+  projectId: number
+  scenarioId?: number
+}
+
+/**
+ * 创建用户 MCP Access Token 响应，包含只展示一次的明文 token。
+ */
+export type CreatedMcpAccessToken = AiMcpAccessToken & {
+  plainToken: string
 }
 
 /**

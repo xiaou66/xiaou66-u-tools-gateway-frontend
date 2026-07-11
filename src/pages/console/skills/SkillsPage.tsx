@@ -302,8 +302,8 @@ export function SkillsPage() {
         form={sourceForm}
         submitting={sourceSubmitting}
         onOpenChange={setSourceDialogOpen}
-        onFormChange={setSourceForm}
-        onSubmit={submitSourceFormWithLoading}
+          onFormChange={setSourceForm}
+          onSubmit={submitSourceFormWithLoading}
       />
     </ResourcePageShell>
   )

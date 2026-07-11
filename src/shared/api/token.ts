@@ -8,6 +8,14 @@
 const TOKEN_STORAGE_KEY = 'ai_gateway_token'
 
 /**
+ * 本地开发登录使用的测试 Token。
+ *
+ * 后端 dev-test-token 机制解析 test1 为 userId=1，前端假登录必须写入同一
+ * 约定值，否则页面路由已放行但后端 StpUtil 仍会判定未登录。
+ */
+export const DEV_LOGIN_TOKEN = 'test1'
+
+/**
  * 读取当前访问 token。
  */
 export function getToken(): string | null {

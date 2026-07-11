@@ -13,7 +13,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/aler
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
-import { setToken } from '@/shared/api/token'
+import { DEV_LOGIN_TOKEN, setToken } from '@/shared/api/token'
 import './LoginPage.css'
 
 const USERNAME_MIN_LENGTH = 3
@@ -139,7 +139,7 @@ function LoginFormPanel() {
         return
       }
 
-      setToken('dev-token')
+      setToken(DEV_LOGIN_TOKEN)
       setIsLoginSuccessful(true)
       setFormMessage('登录成功，正在进入控制台。')
       navigate('/console/projects')
