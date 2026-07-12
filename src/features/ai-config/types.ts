@@ -621,3 +621,66 @@ export type SkillRuntimePolicy = {
   allowScripts: boolean
   allowedPathsJson: string
 }
+
+/** Dashboard 支持的资源统计类型。 */
+export type DashboardResourceType = 'PROJECT' | 'SCENARIO' | 'SKILL' | 'CAPABILITY' | 'MCP_SERVER' | 'MCP_TOKEN'
+
+/** Dashboard 资源有效数与总数。 */
+export type DashboardResourceSummary = {
+  type: DashboardResourceType
+  available: number
+  total: number
+}
+
+/** Dashboard 最近 24 小时调用统计。 */
+export type DashboardCallSummary = {
+  total: number
+  success: number
+  failed: number
+  unknown: number
+  builtin: number
+  externalMcp: number
+  successRate: number | null
+}
+
+/** Dashboard 单日调用趋势。 */
+export type DashboardDailyTrend = {
+  date: string
+  total: number
+  failed: number
+}
+
+/** Dashboard 最近审计安全摘要。 */
+export type DashboardRecentAudit = {
+  id: number
+  createTime: string
+  projectKey?: string
+  scenarioKey?: string
+  toolName: string
+  toolSource?: string
+  durationMs?: number
+  resultStatus: 'SUCCESS' | 'FAILED' | 'UNKNOWN'
+  errorMessage?: string
+}
+
+/** Dashboard MCP Server 同步状态。 */
+export type DashboardMcpServerSummary = {
+  id: number
+  key: string
+  name: string
+  status: CommonStatus
+  lastSyncTime?: string
+  lastSyncStatus?: 'SUCCESS' | 'FAILED'
+  lastSyncError?: string
+}
+
+/** Gateway 运行概览响应。 */
+export type DashboardOverview = {
+  resources: DashboardResourceSummary[]
+  callSummary: DashboardCallSummary
+  dailyTrend: DashboardDailyTrend[]
+  recentCalls: DashboardRecentAudit[]
+  recentFailures: DashboardRecentAudit[]
+  mcpServers: DashboardMcpServerSummary[]
+  generatedAt: string
+}

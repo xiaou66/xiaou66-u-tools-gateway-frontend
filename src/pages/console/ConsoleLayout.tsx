@@ -13,6 +13,7 @@ import {
   ClipboardList,
   FolderKanban,
   KeyRound,
+  LayoutDashboard,
   LogOut,
   Route,
   ServerCog,
@@ -23,6 +24,7 @@ import { clearToken, hasToken } from '@/shared/api/token'
 import { cn } from '@/shared/lib/utils'
 
 const navItems = [
+  { to: '/console/dashboard', label: '运行概览', icon: LayoutDashboard },
   { to: '/console/projects', label: '项目配置', icon: FolderKanban },
   { to: '/console/scenarios', label: '场景配置', icon: Route },
   { to: '/console/skills', label: '技能配置', icon: BrainCircuit },

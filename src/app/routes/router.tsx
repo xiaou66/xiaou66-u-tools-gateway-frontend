@@ -7,6 +7,7 @@
 import { Navigate, createBrowserRouter } from 'react-router'
 import { ConsoleLayout } from '@/pages/console/ConsoleLayout'
 import { CapabilitiesPage } from '@/pages/console/capabilities/CapabilitiesPage'
+import { DashboardPage } from '@/pages/console/dashboard/DashboardPage'
 import { McpServersPage } from '@/pages/console/mcp/McpServersPage'
 import { PrepareContextPage } from '@/pages/console/prepare/PrepareContextPage'
 import { ProjectsPage } from '@/pages/console/projects/ProjectsPage'
@@ -24,7 +25,7 @@ import { NotFoundPage } from '@/pages/not-found/NotFoundPage'
 export const router = createBrowserRouter([
   {
     path: '/',
-    element: <Navigate to="/console/projects" replace />,
+    element: <Navigate to="/console/dashboard" replace />,
   },
   {
     path: '/login',
@@ -34,7 +35,8 @@ export const router = createBrowserRouter([
     path: '/console',
     element: <ConsoleLayout />,
     children: [
-      { index: true, element: <Navigate to="/console/projects" replace /> },
+      { index: true, element: <Navigate to="/console/dashboard" replace /> },
+      { path: 'dashboard', element: <DashboardPage /> },
       { path: 'projects', element: <ProjectsPage /> },
       { path: 'scenarios', element: <ScenariosPage /> },
       { path: 'skills', element: <SkillsPage /> },
