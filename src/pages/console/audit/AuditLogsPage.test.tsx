@@ -89,7 +89,10 @@ describe('AuditLogsPage', () => {
   /** 页面不得出现 Token 明文前缀或后端内部哈希字段。 */
   it('不展示敏感 Token 内容', async () => {
     mockedPageAuditLogs.mockResolvedValue({
-      list: [auditLog({ requestSummaryJson: '{"token":"uai_mcp_secret","tokenHash":"abc"}' })],
+      list: [auditLog({
+        durationMs: null,
+        requestSummaryJson: '{"token":"uai_mcp_secret","tokenHash":"abc"}',
+      })],
       total: 1,
     })
     renderPage()
@@ -97,5 +100,6 @@ describe('AuditLogsPage', () => {
     await screen.findByText('prepare_task_context')
     expect(screen.queryByText(/uai_mcp_/)).not.toBeInTheDocument()
     expect(screen.queryByText(/tokenHash/)).not.toBeInTheDocument()
+    expect(screen.queryByText('null ms')).not.toBeInTheDocument()
   })
 })

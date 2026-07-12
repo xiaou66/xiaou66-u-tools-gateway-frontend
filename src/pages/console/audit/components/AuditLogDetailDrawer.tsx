@@ -52,7 +52,7 @@ function AuditDetail({ item }: { item: AuditLog }) {
         <DetailField label="客户端" value={item.clientType} />
         <DetailField label="工具" value={item.toolName} />
         <DetailField label="外部工具" value={item.externalToolName} />
-        <DetailField label="耗时" value={item.durationMs === undefined ? undefined : `${item.durationMs} ms`} />
+        <DetailField label="耗时" value={item.durationMs == null ? undefined : `${item.durationMs} ms`} />
       </DetailSection>
       <DetailSection title="权限上下文">
         <DetailField label="Project" value={item.projectKey} />

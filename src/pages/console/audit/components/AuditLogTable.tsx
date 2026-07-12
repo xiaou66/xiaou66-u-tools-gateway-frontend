@@ -45,7 +45,7 @@ export function AuditLogTable({ items, onView }: AuditLogTableProps) {
               <TableCell>{item.projectKey || '-'} / {item.scenarioKey || '-'}</TableCell>
               <TableCell>{item.toolSource || '-'}</TableCell>
               <TableCell>{item.tokenDisplayName || '-'}</TableCell>
-              <TableCell>{item.durationMs === undefined ? '-' : `${item.durationMs} ms`}</TableCell>
+              <TableCell>{item.durationMs == null ? '-' : `${item.durationMs} ms`}</TableCell>
               <TableCell><AuditStatusBadge status={item.resultStatus} /></TableCell>
               <TableCell className="text-right">
                 <Button variant="ghost" size="sm" aria-label={`查看审计 ${item.id}`} onClick={() => onView(item.id)}>详情</Button>

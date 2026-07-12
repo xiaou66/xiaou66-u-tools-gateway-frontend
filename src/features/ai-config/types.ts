@@ -658,7 +658,7 @@ export type DashboardRecentAudit = {
   scenarioKey?: string
   toolName: string
   toolSource?: string
-  durationMs?: number
+  durationMs?: number | null
   resultStatus: 'SUCCESS' | 'FAILED' | 'UNKNOWN'
   errorMessage?: string
 }
@@ -705,7 +705,7 @@ export type AuditLog = {
   tokenDisplayName?: string
   serverKey?: string
   externalToolName?: string
-  durationMs?: number
+  durationMs?: number | null
   requestSummary?: string
   requestSummaryJson?: string
   responseSummaryJson?: string
