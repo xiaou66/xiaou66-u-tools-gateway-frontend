@@ -627,61 +627,97 @@ export type DashboardResourceType = 'PROJECT' | 'SCENARIO' | 'SKILL' | 'CAPABILI
 
 /** Dashboard 资源有效数与总数。 */
 export type DashboardResourceSummary = {
+  /** 资源类型。 */
   type: DashboardResourceType
+  /** 当前有效数量。 */
   available: number
+  /** 未删除资源总数。 */
   total: number
 }
 
 /** Dashboard 最近 24 小时调用统计。 */
 export type DashboardCallSummary = {
+  /** 三态调用总量。 */
   total: number
+  /** 成功调用量。 */
   success: number
+  /** 明确失败调用量。 */
   failed: number
+  /** 结果未知调用量。 */
   unknown: number
+  /** 内置工具调用量。 */
   builtin: number
+  /** 外部 MCP 工具调用量。 */
   externalMcp: number
+  /** 成功率；无调用时为空。 */
   successRate: number | null
 }
 
 /** Dashboard 单日调用趋势。 */
 export type DashboardDailyTrend = {
+  /** 部署时区自然日。 */
   date: string
+  /** 当日三态调用总量。 */
   total: number
+  /** 当日明确失败量。 */
   failed: number
 }
 
 /** Dashboard 最近审计安全摘要。 */
 export type DashboardRecentAudit = {
+  /** 审计主键。 */
   id: number
+  /** 调用时间。 */
   createTime: string
+  /** Project 稳定标识。 */
   projectKey?: string
+  /** Scenario 稳定标识。 */
   scenarioKey?: string
+  /** Gateway 工具名称。 */
   toolName: string
+  /** 工具来源。 */
   toolSource?: string
+  /** 调用耗时。 */
   durationMs?: number | null
+  /** 统一结果状态。 */
   resultStatus: 'SUCCESS' | 'FAILED' | 'UNKNOWN'
+  /** 安全错误摘要。 */
   errorMessage?: string
 }
 
 /** Dashboard MCP Server 同步状态。 */
 export type DashboardMcpServerSummary = {
+  /** Server 主键。 */
   id: number
+  /** Server 稳定标识。 */
   key: string
+  /** Server 名称。 */
   name: string
+  /** 启用状态。 */
   status: CommonStatus
+  /** 最近同步时间。 */
   lastSyncTime?: string
+  /** 最近同步结果。 */
   lastSyncStatus?: 'SUCCESS' | 'FAILED'
+  /** 最近同步错误摘要。 */
   lastSyncError?: string
 }
 
 /** Gateway 运行概览响应。 */
 export type DashboardOverview = {
+  /** 资源规模摘要。 */
   resources: DashboardResourceSummary[]
+  /** 最近 24 小时调用摘要。 */
   callSummary: DashboardCallSummary
+  /** 最近七个自然日趋势。 */
   dailyTrend: DashboardDailyTrend[]
+  /** 最近调用。 */
   recentCalls: DashboardRecentAudit[]
+  /** 最近失败与结果未知调用。 */
   recentFailures: DashboardRecentAudit[]
+  /** MCP Server 同步摘要。 */
   mcpServers: DashboardMcpServerSummary[]
+  /** 聚合生成时间。 */
   generatedAt: string
 }
 
@@ -693,36 +729,64 @@ export type AuditToolSource = 'BUILTIN' | 'EXTERNAL_MCP'
 
 /** 管理台只读审计记录，不包含 Token 明文、哈希或完整调用正文。 */
 export type AuditLog = {
+  /** 审计主键。 */
   id: number
+  /** 调用用户主键。 */
   userId?: number
+  /** 客户端类型。 */
   clientType?: string
+  /** Gateway 工具名称。 */
   toolName: string
+  /** Project 稳定标识。 */
   projectKey?: string
+  /** Scenario 稳定标识。 */
   scenarioKey?: string
+  /** Capability 稳定标识。 */
   capabilityKey?: string
+  /** 工具来源。 */
   toolSource?: AuditToolSource
+  /** Token 主键。 */
   tokenId?: number
+  /** Token 安全展示名称。 */
   tokenDisplayName?: string
+  /** 外部 MCP Server 标识。 */
   serverKey?: string
+  /** 外部原始工具名。 */
   externalToolName?: string
+  /** 调用耗时。 */
   durationMs?: number | null
+  /** 人类可读请求摘要。 */
   requestSummary?: string
+  /** 请求元数据安全摘要。 */
   requestSummaryJson?: string
+  /** 响应元数据安全摘要。 */
   responseSummaryJson?: string
+  /** 统一结果状态。 */
   resultStatus: AuditResultStatus
+  /** 安全错误摘要。 */
   errorMessage?: string
+  /** 调用时间。 */
   createTime: string
 }
 
 /** 审计日志服务端分页和组合筛选请求。 */
 export type AuditLogPageRequest = PageParam & {
+  /** 查询开始时间。 */
   startTime?: string
+  /** 查询结束时间。 */
   endTime?: string
+  /** Project 精确筛选。 */
   projectKey?: string
+  /** Scenario 精确筛选。 */
   scenarioKey?: string
+  /** Token 主键筛选。 */
   tokenId?: number
+  /** 工具来源筛选。 */
   toolSource?: AuditToolSource
+  /** MCP Server 筛选。 */
   serverKey?: string
+  /** 工具名称筛选。 */
   toolName?: string
+  /** 结果状态筛选。 */
   resultStatus?: AuditResultStatus
 }

@@ -1,32 +1,56 @@
+/**
+ * shadcn 图表组合组件。
+ *
+ * 为 Recharts 提供主题变量、响应式容器、Tooltip 与 Legend 的统一视觉边界，
+ * 业务页面只需声明数据和颜色配置。
+ */
 import * as React from "react"
 import * as RechartsPrimitive from "recharts"
 import type { TooltipValueType } from "recharts"
 
 import { cn } from "@/shared/lib/utils"
 
-// Format: { THEME_NAME: CSS_SELECTOR }
+/** 主题名到页面选择器的映射。 */
 const THEMES = { light: "", dark: ".dark" } as const
 
+/** 首次测量前使用的稳定尺寸，避免图表首屏闪烁。 */
 const INITIAL_DIMENSION = { width: 320, height: 200 } as const
+/** Recharts Tooltip 名称类型。 */
 type TooltipNameType = number | string
 
+/** 图表序列的标签、图标与主题颜色配置。 */
 export type ChartConfig = Record<
   string,
   {
+    /** 用户可见的序列名称。 */
     label?: React.ReactNode
+    /** 可选序列图标。 */
     icon?: React.ComponentType
   } & (
-    | { color?: string; theme?: never }
-    | { color?: never; theme: Record<keyof typeof THEMES, string> }
+    | {
+        /** 所有主题共用的颜色。 */
+        color?: string
+        /** 单色配置不得同时声明主题颜色。 */
+        theme?: never
+      }
+    | {
+        /** 主题配置不得同时声明单色。 */
+        color?: never
+        /** 各主题独立颜色。 */
+        theme: Record<keyof typeof THEMES, string>
+      }
   )
 >
 
 type ChartContextProps = {
+  /** 当前图表序列配置。 */
   config: ChartConfig
 }
 
+/** 图表配置上下文。 */
 const ChartContext = React.createContext<ChartContextProps | null>(null)
 
+/** 读取当前图表配置并拒绝脱离容器使用。 */
 function useChart() {
   const context = React.useContext(ChartContext)
 
@@ -37,6 +61,7 @@ function useChart() {
   return context
 }
 
+/** 提供主题变量与稳定初始尺寸的响应式图表容器。 */
 function ChartContainer({
   id,
   className,
@@ -45,12 +70,17 @@ function ChartContainer({
   initialDimension = INITIAL_DIMENSION,
   ...props
 }: React.ComponentProps<"div"> & {
+  /** 图表序列配置。 */
   config: ChartConfig
+  /** Recharts 图表内容。 */
   children: React.ComponentProps<
     typeof RechartsPrimitive.ResponsiveContainer
   >["children"]
+  /** 首次布局测量前的占位尺寸。 */
   initialDimension?: {
+    /** 初始宽度。 */
     width: number
+    /** 初始高度。 */
     height: number
   }
 }) {
@@ -79,6 +109,7 @@ function ChartContainer({
   )
 }
 
+/** 将序列颜色配置转换为当前图表作用域内的 CSS 变量。 */
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
   const colorConfig = Object.entries(config).filter(
     ([, config]) => config.theme ?? config.color
@@ -112,8 +143,10 @@ ${colorConfig
   )
 }
 
+/** Recharts Tooltip 原语。 */
 const ChartTooltip = RechartsPrimitive.Tooltip
 
+/** 渲染支持图标、指示器和格式化器的统一 Tooltip。 */
 function ChartTooltipContent({
   active,
   payload,
@@ -130,10 +163,15 @@ function ChartTooltipContent({
   labelKey,
 }: React.ComponentProps<typeof RechartsPrimitive.Tooltip> &
   React.ComponentProps<"div"> & {
+    /** 是否隐藏 Tooltip 标签。 */
     hideLabel?: boolean
+    /** 是否隐藏序列指示器。 */
     hideIndicator?: boolean
+    /** 指示器形态。 */
     indicator?: "line" | "dot" | "dashed"
+    /** payload 中的序列名称键。 */
     nameKey?: string
+    /** payload 中的标签键。 */
     labelKey?: string
   } & Omit<
     RechartsPrimitive.DefaultTooltipContentProps<
@@ -268,8 +306,10 @@ function ChartTooltipContent({
   )
 }
 
+/** Recharts Legend 原语。 */
 const ChartLegend = RechartsPrimitive.Legend
 
+/** 渲染与序列配置一致的图例。 */
 function ChartLegendContent({
   className,
   hideIcon = false,
@@ -277,7 +317,9 @@ function ChartLegendContent({
   verticalAlign = "bottom",
   nameKey,
 }: React.ComponentProps<"div"> & {
+  /** 是否隐藏序列图标。 */
   hideIcon?: boolean
+  /** payload 中的序列名称键。 */
   nameKey?: string
 } & RechartsPrimitive.DefaultLegendContentProps) {
   const { config } = useChart()
@@ -325,6 +367,7 @@ function ChartLegendContent({
   )
 }
 
+/** 从 Recharts payload 的数据键回查业务序列配置。 */
 function getPayloadConfigFromPayload(
   config: ChartConfig,
   payload: unknown,

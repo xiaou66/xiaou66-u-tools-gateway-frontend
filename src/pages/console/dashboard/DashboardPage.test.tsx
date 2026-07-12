@@ -91,4 +91,17 @@ describe('DashboardPage', () => {
     await act(async () => vi.advanceTimersByTimeAsync(30_000))
     expect(mockedGetOverview).toHaveBeenCalledTimes(2)
   })
+
+  /** 资源和 Server 指标必须提供到对应管理页面的快速入口。 */
+  it('提供资源与 MCP Server 管理入口', async () => {
+    mockedGetOverview.mockResolvedValue({
+      ...emptyOverview(),
+      resources: [{ type: 'PROJECT', available: 1, total: 1 }],
+      mcpServers: [{ id: 1, key: 'context7', name: 'Context7', status: 1, lastSyncStatus: 'SUCCESS' }],
+    })
+    renderDashboard()
+
+    expect(await screen.findByRole('link', { name: '查看 Project 管理' })).toHaveAttribute('href', '/console/projects')
+    expect(screen.getByRole('link', { name: '查看 Context7' })).toHaveAttribute('href', '/console/mcp-servers')
+  })
 })

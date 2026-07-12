@@ -3,6 +3,7 @@
  */
 import type { LucideIcon } from 'lucide-react'
 import { Boxes, BrainCircuit, CheckCircle2, CircleHelp, FolderKanban, KeyRound, Route, ServerCog, XCircle } from 'lucide-react'
+import { Link } from 'react-router'
 import type { DashboardCallSummary, DashboardResourceSummary, DashboardResourceType } from '@/features/ai-config/types'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
 
@@ -18,16 +19,18 @@ type MetricItem = {
   detail: string
   /** 语义图标。 */
   icon: LucideIcon
+  /** 资源管理入口；调用指标不提供跳转。 */
+  href?: string
 }
 
 /** 资源类型展示配置。 */
-const resourceMeta: Record<DashboardResourceType, { label: string; icon: LucideIcon }> = {
-  PROJECT: { label: 'Project', icon: FolderKanban },
-  SCENARIO: { label: 'Scenario', icon: Route },
-  SKILL: { label: 'Skill', icon: BrainCircuit },
-  CAPABILITY: { label: 'Capability', icon: Boxes },
-  MCP_SERVER: { label: 'MCP Server', icon: ServerCog },
-  MCP_TOKEN: { label: '有效 Token', icon: KeyRound },
+const resourceMeta: Record<DashboardResourceType, { label: string; icon: LucideIcon; href: string }> = {
+  PROJECT: { label: 'Project', icon: FolderKanban, href: '/console/projects' },
+  SCENARIO: { label: 'Scenario', icon: Route, href: '/console/scenarios' },
+  SKILL: { label: 'Skill', icon: BrainCircuit, href: '/console/skills' },
+  CAPABILITY: { label: 'Capability', icon: Boxes, href: '/console/capabilities' },
+  MCP_SERVER: { label: 'MCP Server', icon: ServerCog, href: '/console/mcp-servers' },
+  MCP_TOKEN: { label: '有效 Token', icon: KeyRound, href: '/console/mcp-tokens' },
 }
 
 /** Dashboard 指标网格属性。 */
@@ -62,6 +65,7 @@ function resourceMetrics(resources: DashboardResourceSummary[]): MetricItem[] {
       value: String(value?.available ?? 0),
       detail: `总计 ${value?.total ?? 0}`,
       icon: meta.icon,
+      href: meta.href,
     }
   })
 }
@@ -79,9 +83,21 @@ function callMetrics(calls: DashboardCallSummary): MetricItem[] {
 
 /** 渲染单个固定高度指标卡。 */
 function MetricCard({ metric }: { metric: MetricItem }) {
+  if (metric.href) {
+    return (
+      <Link to={metric.href} aria-label={`查看 ${metric.label} 管理`} className="rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+        <MetricCardContent metric={metric} interactive />
+      </Link>
+    )
+  }
+  return <MetricCardContent metric={metric} />
+}
+
+/** 渲染指标卡内容，资源入口增加明确悬停反馈。 */
+function MetricCardContent({ metric, interactive = false }: { metric: MetricItem; interactive?: boolean }) {
   const Icon = metric.icon
   return (
-    <Card size="sm" className="min-h-28">
+    <Card size="sm" className={interactive ? 'min-h-28 transition-colors hover:bg-muted/40' : 'min-h-28'}>
       <CardHeader>
         <CardTitle className="flex items-center justify-between gap-2 text-sm">
           <span>{metric.label}</span>

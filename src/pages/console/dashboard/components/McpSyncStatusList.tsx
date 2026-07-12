@@ -3,6 +3,7 @@
  */
 import type { DashboardMcpServerSummary } from '@/features/ai-config/types'
 import { STATUS_ENABLE } from '@/features/ai-config/types'
+import { Link } from 'react-router'
 import { Badge } from '@/shared/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/shared/components/ui/empty'
@@ -44,13 +45,18 @@ function ServerRows({ items }: { items: DashboardMcpServerSummary[] }) {
   return (
     <div className="flex max-h-64 flex-col gap-2 overflow-auto">
       {items.map((item) => (
-        <div key={item.id} className="flex min-h-14 items-center justify-between gap-3 border-b py-2 last:border-b-0">
+        <Link
+          key={item.id}
+          to="/console/mcp-servers"
+          aria-label={`查看 ${item.name}`}
+          className="flex min-h-14 items-center justify-between gap-3 border-b py-2 outline-none transition-colors last:border-b-0 hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
           <div className="min-w-0 flex-1">
             <div className="truncate font-medium">{item.name}</div>
             <div className="truncate text-xs text-muted-foreground">{syncDetail(item)}</div>
           </div>
           <SyncBadge item={item} />
-        </div>
+        </Link>
       ))}
     </div>
   )
