@@ -684,3 +684,45 @@ export type DashboardOverview = {
   mcpServers: DashboardMcpServerSummary[]
   generatedAt: string
 }
+
+/** 审计调用结果状态。 */
+export type AuditResultStatus = 'SUCCESS' | 'FAILED' | 'UNKNOWN'
+
+/** 审计工具来源。 */
+export type AuditToolSource = 'BUILTIN' | 'EXTERNAL_MCP'
+
+/** 管理台只读审计记录，不包含 Token 明文、哈希或完整调用正文。 */
+export type AuditLog = {
+  id: number
+  userId?: number
+  clientType?: string
+  toolName: string
+  projectKey?: string
+  scenarioKey?: string
+  capabilityKey?: string
+  toolSource?: AuditToolSource
+  tokenId?: number
+  tokenDisplayName?: string
+  serverKey?: string
+  externalToolName?: string
+  durationMs?: number
+  requestSummary?: string
+  requestSummaryJson?: string
+  responseSummaryJson?: string
+  resultStatus: AuditResultStatus
+  errorMessage?: string
+  createTime: string
+}
+
+/** 审计日志服务端分页和组合筛选请求。 */
+export type AuditLogPageRequest = PageParam & {
+  startTime?: string
+  endTime?: string
+  projectKey?: string
+  scenarioKey?: string
+  tokenId?: number
+  toolSource?: AuditToolSource
+  serverKey?: string
+  toolName?: string
+  resultStatus?: AuditResultStatus
+}

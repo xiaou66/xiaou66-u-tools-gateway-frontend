@@ -9,6 +9,7 @@ import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router'
 import {
   Boxes,
   BrainCircuit,
+  ChartNoAxesCombined,
   ChevronLeft,
   ClipboardList,
   FolderKanban,
@@ -25,6 +26,7 @@ import { cn } from '@/shared/lib/utils'
 
 const navItems = [
   { to: '/console/dashboard', label: '运行概览', icon: LayoutDashboard },
+  { to: '/console/audit-logs', label: 'Audit Log', icon: ChartNoAxesCombined },
   { to: '/console/projects', label: '项目配置', icon: FolderKanban },
   { to: '/console/scenarios', label: '场景配置', icon: Route },
   { to: '/console/skills', label: '技能配置', icon: BrainCircuit },

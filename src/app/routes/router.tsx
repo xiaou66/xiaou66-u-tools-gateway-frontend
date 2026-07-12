@@ -7,6 +7,7 @@
 import { Navigate, createBrowserRouter } from 'react-router'
 import { ConsoleLayout } from '@/pages/console/ConsoleLayout'
 import { CapabilitiesPage } from '@/pages/console/capabilities/CapabilitiesPage'
+import { AuditLogsPage } from '@/pages/console/audit/AuditLogsPage'
 import { DashboardPage } from '@/pages/console/dashboard/DashboardPage'
 import { McpServersPage } from '@/pages/console/mcp/McpServersPage'
 import { PrepareContextPage } from '@/pages/console/prepare/PrepareContextPage'
@@ -37,6 +38,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="/console/dashboard" replace /> },
       { path: 'dashboard', element: <DashboardPage /> },
+      { path: 'audit-logs', element: <AuditLogsPage /> },
       { path: 'projects', element: <ProjectsPage /> },
       { path: 'scenarios', element: <ScenariosPage /> },
       { path: 'skills', element: <SkillsPage /> },
