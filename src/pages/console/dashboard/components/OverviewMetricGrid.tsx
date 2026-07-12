@@ -21,16 +21,18 @@ type MetricItem = {
   icon: LucideIcon
   /** 资源管理入口；调用指标不提供跳转。 */
   href?: string
+  /** 资源管理入口的无障碍名称。 */
+  managementLabel?: string
 }
 
 /** 资源类型展示配置。 */
-const resourceMeta: Record<DashboardResourceType, { label: string; icon: LucideIcon; href: string }> = {
-  PROJECT: { label: 'Project', icon: FolderKanban, href: '/console/projects' },
-  SCENARIO: { label: 'Scenario', icon: Route, href: '/console/scenarios' },
-  SKILL: { label: 'Skill', icon: BrainCircuit, href: '/console/skills' },
-  CAPABILITY: { label: 'Capability', icon: Boxes, href: '/console/capabilities' },
-  MCP_SERVER: { label: 'MCP Server', icon: ServerCog, href: '/console/mcp-servers' },
-  MCP_TOKEN: { label: '有效 Token', icon: KeyRound, href: '/console/mcp-tokens' },
+const resourceMeta: Record<DashboardResourceType, { label: string; icon: LucideIcon; href: string; managementLabel: string }> = {
+  PROJECT: { label: '项目', icon: FolderKanban, href: '/console/projects', managementLabel: '查看项目管理' },
+  SCENARIO: { label: '场景', icon: Route, href: '/console/scenarios', managementLabel: '查看场景管理' },
+  SKILL: { label: 'Skill', icon: BrainCircuit, href: '/console/skills', managementLabel: '查看 Skill 管理' },
+  CAPABILITY: { label: '能力', icon: Boxes, href: '/console/capabilities', managementLabel: '查看能力管理' },
+  MCP_SERVER: { label: 'MCP Server', icon: ServerCog, href: '/console/mcp-servers', managementLabel: '查看 MCP Server 管理' },
+  MCP_TOKEN: { label: '有效 Token', icon: KeyRound, href: '/console/mcp-tokens', managementLabel: '查看有效 Token 管理' },
 }
 
 /** Dashboard 指标网格属性。 */
@@ -66,6 +68,7 @@ function resourceMetrics(resources: DashboardResourceSummary[]): MetricItem[] {
       detail: `总计 ${value?.total ?? 0}`,
       icon: meta.icon,
       href: meta.href,
+      managementLabel: meta.managementLabel,
     }
   })
 }
@@ -85,7 +88,7 @@ function callMetrics(calls: DashboardCallSummary): MetricItem[] {
 function MetricCard({ metric }: { metric: MetricItem }) {
   if (metric.href) {
     return (
-      <Link to={metric.href} aria-label={`查看 ${metric.label} 管理`} className="rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+      <Link to={metric.href} aria-label={metric.managementLabel} className="rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
         <MetricCardContent metric={metric} interactive />
       </Link>
     )

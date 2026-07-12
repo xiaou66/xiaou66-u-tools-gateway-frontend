@@ -52,7 +52,7 @@ function AuditRows({ items }: { items: DashboardRecentAudit[] }) {
         <TableRow>
           <TableHead>时间</TableHead>
           <TableHead>工具</TableHead>
-          <TableHead>Project</TableHead>
+          <TableHead>项目</TableHead>
           <TableHead>状态</TableHead>
           <TableHead className="text-right">详情</TableHead>
         </TableRow>
@@ -81,7 +81,8 @@ function AuditRows({ items }: { items: DashboardRecentAudit[] }) {
 /** 将结果状态映射到统一 Badge。 */
 function ResultBadge({ status }: { status: DashboardRecentAudit['resultStatus'] }) {
   const variant = status === 'FAILED' ? 'destructive' : status === 'UNKNOWN' ? 'secondary' : 'outline'
-  return <Badge variant={variant}>{status}</Badge>
+  const label = status === 'FAILED' ? '失败' : status === 'UNKNOWN' ? '结果未知' : '成功'
+  return <Badge variant={variant}>{label}</Badge>
 }
 
 /** 格式化管理台时间，保留秒级排障精度。 */

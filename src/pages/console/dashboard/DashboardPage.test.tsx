@@ -92,16 +92,38 @@ describe('DashboardPage', () => {
     expect(mockedGetOverview).toHaveBeenCalledTimes(2)
   })
 
-  /** 资源和 Server 指标必须提供到对应管理页面的快速入口。 */
-  it('提供资源与 MCP Server 管理入口', async () => {
+  /** 业务资源使用中文标签，用户指定的技术名词保持原文。 */
+  it('展示中文业务标签并保留指定技术名词', async () => {
     mockedGetOverview.mockResolvedValue({
       ...emptyOverview(),
-      resources: [{ type: 'PROJECT', available: 1, total: 1 }],
+      resources: [
+        { type: 'PROJECT', available: 1, total: 1 },
+        { type: 'SCENARIO', available: 1, total: 1 },
+        { type: 'SKILL', available: 1, total: 1 },
+        { type: 'CAPABILITY', available: 1, total: 1 },
+        { type: 'MCP_SERVER', available: 1, total: 1 },
+        { type: 'MCP_TOKEN', available: 1, total: 1 },
+      ],
+      recentCalls: [{
+        id: 1,
+        createTime: '2026-07-12T12:00:00',
+        projectKey: 'u-tools',
+        toolName: 'list_projects',
+        resultStatus: 'SUCCESS',
+      }],
       mcpServers: [{ id: 1, key: 'context7', name: 'Context7', status: 1, lastSyncStatus: 'SUCCESS' }],
     })
     renderDashboard()
 
-    expect(await screen.findByRole('link', { name: '查看 Project 管理' })).toHaveAttribute('href', '/console/projects')
+    expect(await screen.findByRole('link', { name: '查看项目管理' })).toHaveAttribute('href', '/console/projects')
+    expect(screen.getByRole('link', { name: '查看场景管理' })).toHaveAttribute('href', '/console/scenarios')
+    expect(screen.getByRole('link', { name: '查看能力管理' })).toHaveAttribute('href', '/console/capabilities')
+    expect(screen.getByRole('link', { name: '查看 Skill 管理' })).toHaveAttribute('href', '/console/skills')
+    expect(screen.getByRole('link', { name: '查看 MCP Server 管理' })).toHaveAttribute('href', '/console/mcp-servers')
+    expect(screen.getByRole('link', { name: '查看有效 Token 管理' })).toHaveAttribute('href', '/console/mcp-tokens')
+    expect(screen.getByRole('columnheader', { name: '项目' })).toBeInTheDocument()
+    expect(screen.queryByText('SUCCESS')).not.toBeInTheDocument()
+    expect(screen.getAllByText('成功')).not.toHaveLength(0)
     expect(screen.getByRole('link', { name: '查看 Context7' })).toHaveAttribute('href', '/console/mcp-servers')
   })
 })
