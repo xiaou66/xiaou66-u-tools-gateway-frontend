@@ -18,6 +18,12 @@ import {
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select'
+import {
+  availableTransports,
+  buildMcpClientConfig,
+  type McpClient,
+  type McpTransport,
+} from './clientConfig'
 
 const NO_SCENARIO = 'default'
 
@@ -56,8 +62,9 @@ export function McpTokenCreateDialog({
   onCreated,
   onRefresh,
 }: McpTokenCreateDialogProps) {
-  const [client, setClient] = useState<'claude' | 'codex'>('claude')
-  const [transport, setTransport] = useState<'STREAMABLE_HTTP' | 'SSE'>('STREAMABLE_HTTP')
+  const [client, setClient] = useState<McpClient>('claude')
+  const [transport, setTransport] = useState<McpTransport>('STREAMABLE_HTTP')
+  const transports = availableTransports(client)
   const availableScenarios = useMemo(() => {
     const ids = new Set(form.projectId ? scenarioIdsByProject[form.projectId] || [] : [])
     return scenarios.filter((scenario) => ids.has(scenario.id))
@@ -66,28 +73,22 @@ export function McpTokenCreateDialog({
     if (!created) {
       return ''
     }
-    const endpoint = `${window.location.origin}/${transport === 'SSE' ? 'sse' : 'mcp'}`
-    if (client === 'codex') {
-      return [
-        '[mcp_servers.u-ai-gateway]',
-        `url = "${endpoint}"`,
-        `http_headers = { Authorization = "Bearer ${created.plainToken}" }`,
-      ].join('\n')
-    }
-    return JSON.stringify(
-      {
-        mcpServers: {
-          'u-ai-gateway': {
-            type: transport === 'SSE' ? 'sse' : 'http',
-            url: endpoint,
-            headers: { Authorization: `Bearer ${created.plainToken}` },
-          },
-        },
-      },
-      null,
-      2,
-    )
+    return buildMcpClientConfig({
+      client,
+      transport,
+      origin: window.location.origin,
+      token: created.plainToken,
+    })
   }, [client, created, transport])
+
+  /** 切换到 Codex 时同步移除不受支持的 SSE 选择。 */
+  const changeClient = (value: string) => {
+    const nextClient = value as McpClient
+    setClient(nextClient)
+    if (nextClient === 'codex') {
+      setTransport('STREAMABLE_HTTP')
+    }
+  }
 
   const submit = async () => {
     if (!form.projectId) {
@@ -125,7 +126,7 @@ export function McpTokenCreateDialog({
               <div className="grid gap-3 md:grid-cols-2">
                 <div className="grid gap-2">
                   <Label>客户端</Label>
-                  <Select value={client} onValueChange={(value) => setClient(value as 'claude' | 'codex')}>
+                  <Select value={client} onValueChange={changeClient}>
                     <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
                     <SelectContent><SelectGroup>
                       <SelectItem value="claude">Claude Code</SelectItem>
@@ -138,8 +139,11 @@ export function McpTokenCreateDialog({
                   <Select value={transport} onValueChange={(value) => setTransport(value as typeof transport)}>
                     <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
                     <SelectContent><SelectGroup>
-                      <SelectItem value="STREAMABLE_HTTP">Streamable HTTP</SelectItem>
-                      <SelectItem value="SSE">SSE</SelectItem>
+                      {transports.map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {value === 'SSE' ? 'SSE' : 'Streamable HTTP'}
+                        </SelectItem>
+                      ))}
                     </SelectGroup></SelectContent>
                   </Select>
                 </div>
