@@ -114,16 +114,20 @@ export type AccessibleRoute = {
   permission: PermissionCode | null
 }
 
-/** 当前已实现页面的 PRD 导航顺序；Task 5 新页面应在对应位置扩展。 */
+/** 当前已实现页面的 PRD 导航顺序，供登录落点与权限守卫共同使用。 */
 export const ACCESSIBLE_ROUTES: readonly AccessibleRoute[] = [
   { path: '/console/dashboard', permission: PERMISSIONS.AI_DASHBOARD_READ },
   { path: '/console/audit-logs', permission: PERMISSIONS.AI_AUDIT_READ },
+  { path: '/console/system-audit', permission: PERMISSIONS.SYSTEM_AUDIT_READ },
   { path: '/console/projects', permission: PERMISSIONS.AI_PROJECT_READ },
   { path: '/console/scenarios', permission: PERMISSIONS.AI_SCENARIO_READ },
   { path: '/console/skills', permission: PERMISSIONS.AI_SKILL_READ },
   { path: '/console/capabilities', permission: PERMISSIONS.AI_CAPABILITY_READ },
   { path: '/console/mcp-servers', permission: PERMISSIONS.AI_MCP_SERVER_READ },
   { path: '/console/prepare', permission: PERMISSIONS.AI_CONTEXT_PREPARE },
+  { path: '/console/users', permission: PERMISSIONS.SYSTEM_USER_READ },
+  { path: '/console/roles', permission: PERMISSIONS.SYSTEM_ROLE_READ },
+  { path: '/console/permissions', permission: PERMISSIONS.SYSTEM_PERMISSION_READ },
   { path: '/console/mcp-tokens', permission: null },
 ]
 

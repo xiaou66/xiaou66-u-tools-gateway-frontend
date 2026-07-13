@@ -19,6 +19,13 @@ export type InstalledSkillPanelProps = {
   skills: InstalledSkill[]
   /** 是否正在加载。 */
   loading: boolean
+  /** 当前身份可见的运行态 Skill 动作。 */
+  actions: {
+    /** 是否可编辑 Skill 文件。 */
+    edit: boolean
+    /** 是否可回滚运行态 Skill。 */
+    rollback: boolean
+  }
   /** 编辑目录入口回调。 */
   onEditDirectory: (skill: InstalledSkill) => void
   /** 回退回调。 */
@@ -28,7 +35,8 @@ export type InstalledSkillPanelProps = {
 /**
  * 渲染运行态 Skill 面板。
  */
-export function InstalledSkillPanel({ skills, loading, onEditDirectory, onRollback }: InstalledSkillPanelProps) {
+export function InstalledSkillPanel({ skills, loading, actions, onEditDirectory, onRollback }: InstalledSkillPanelProps) {
+  const showActions = actions.edit || actions.rollback
   return (
     <div className="flex flex-col gap-3 p-4">
       <Table>
@@ -39,13 +47,13 @@ export function InstalledSkillPanel({ skills, loading, onEditDirectory, onRollba
             <TableHead>Snapshot</TableHead>
             <TableHead>本地状态</TableHead>
             <TableHead>远端状态</TableHead>
-            <TableHead className="text-right">操作</TableHead>
+            {showActions && <TableHead className="text-right">操作</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
           {skills.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={6} className="h-32 text-center text-sm text-muted-foreground">
+              <TableCell colSpan={showActions ? 6 : 5} className="h-32 text-center text-sm text-muted-foreground">
                 {loading ? '正在加载运行态 Skills...' : '暂无运行态 Skill。导入 Source 后需要安装 Entry 才会出现在这里。'}
               </TableCell>
             </TableRow>
@@ -64,18 +72,18 @@ export function InstalledSkillPanel({ skills, loading, onEditDirectory, onRollba
                 <TableCell>{skill.snapshotId || '-'}</TableCell>
                 <TableCell>{skill.localStatus || 'CURRENT'}</TableCell>
                 <TableCell>{skill.updateStatus ? SKILL_SOURCE_STATUS_LABELS[skill.updateStatus] : '最新'}</TableCell>
-                <TableCell>
+                {showActions && <TableCell>
                   <div className="flex justify-end gap-2">
-                    <Button variant="outline" size="sm" onClick={() => onEditDirectory(skill)}>
+                    {actions.edit && <Button variant="outline" size="sm" onClick={() => onEditDirectory(skill)}>
                       <Code2 data-icon="inline-start" />
                       编辑目录
-                    </Button>
-                    <Button variant="ghost" size="sm" disabled={!skill.previousSnapshotId} onClick={() => onRollback(skill)}>
+                    </Button>}
+                    {actions.rollback && <Button variant="ghost" size="sm" disabled={!skill.previousSnapshotId} onClick={() => onRollback(skill)}>
                       <RotateCcw data-icon="inline-start" />
                       回退
-                    </Button>
+                    </Button>}
                   </div>
-                </TableCell>
+                </TableCell>}
               </TableRow>
             ))
           )}

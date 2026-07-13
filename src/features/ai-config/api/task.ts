@@ -1,7 +1,8 @@
 /**
- * 任务上下文 API。
+ * 控制台上下文调试 API。
  *
- * 该接口面向客户端运行态调试，页面只负责提交输入和展示后端返回的上下文。
+ * 页面通过受保护管理端点提交调试输入，确保上下文准备继续受控制台 RBAC
+ * 边界约束，不复用面向客户端的运行态入口。
  */
 import { apiPost } from '@/shared/api/http'
 import type { PreparedTaskContext, PrepareTaskContextRequest } from '@/features/ai-config/types'
@@ -10,5 +11,5 @@ import type { PreparedTaskContext, PrepareTaskContextRequest } from '@/features/
  * 准备任务上下文。
  */
 export function prepareTaskContext(body: PrepareTaskContextRequest): Promise<PreparedTaskContext> {
-  return apiPost('/app/ai/task/prepare-context', body)
+  return apiPost('/admin/ai/context-debug/prepare', body)
 }

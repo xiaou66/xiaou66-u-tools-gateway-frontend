@@ -8,6 +8,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { getDashboardOverview } from '@/features/ai-config/api/dashboard'
 import type { DashboardOverview } from '@/features/ai-config/types'
+import { useAuth } from '@/features/auth/useAuth'
+import { PERMISSIONS } from '@/features/auth/permissions'
 import { Alert, AlertDescription } from '@/shared/components/ui/alert'
 import { Button } from '@/shared/components/ui/button'
 import { Skeleton } from '@/shared/components/ui/skeleton'
@@ -20,6 +22,7 @@ const REFRESH_INTERVAL_MS = 30_000
 
 /** 渲染 Gateway 运行概览。 */
 export function DashboardPage() {
+  const { hasPermission } = useAuth()
   const [overview, setOverview] = useState<DashboardOverview | null>(null)
   const [error, setError] = useState('')
   const [refreshing, setRefreshing] = useState(false)
@@ -53,7 +56,9 @@ export function DashboardPage() {
     <section className="flex min-h-svh flex-col gap-5 p-6">
       <DashboardHeader refreshing={refreshing} onRefresh={loadOverview} />
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-      {!overview ? <DashboardSkeleton /> : <DashboardContent overview={overview} />}
+      {!overview ? <DashboardSkeleton /> : (
+        <DashboardContent overview={overview} canReadUsers={hasPermission(PERMISSIONS.SYSTEM_USER_READ)} />
+      )}
     </section>
   )
 }
@@ -79,7 +84,7 @@ function DashboardSkeleton() {
   return (
     <div className="flex flex-col gap-4" aria-label="加载运行概览">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 2xl:grid-cols-6">
-        {Array.from({ length: 10 }, (_, index) => <Skeleton key={index} className="h-28 rounded-lg" />)}
+        {Array.from({ length: 11 }, (_, index) => <Skeleton key={index} className="h-28 rounded-lg" />)}
       </div>
       <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">
         <Skeleton className="h-80 rounded-lg" />
@@ -90,10 +95,10 @@ function DashboardSkeleton() {
 }
 
 /** 渲染已加载的 Dashboard 数据区。 */
-function DashboardContent({ overview }: { overview: DashboardOverview }) {
+function DashboardContent({ overview, canReadUsers }: { overview: DashboardOverview; canReadUsers: boolean }) {
   return (
     <div className="flex flex-col gap-4">
-      <OverviewMetricGrid resources={overview.resources} calls={overview.callSummary} />
+      <OverviewMetricGrid users={overview.users} resources={overview.resources} calls={overview.callSummary} canReadUsers={canReadUsers} />
       <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">
         <CallTrendChart data={overview.dailyTrend} />
         <McpSyncStatusList items={overview.mcpServers} />

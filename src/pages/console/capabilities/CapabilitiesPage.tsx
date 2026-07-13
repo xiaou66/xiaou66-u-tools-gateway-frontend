@@ -6,6 +6,8 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { Plus } from 'lucide-react'
+import { PERMISSIONS } from '@/features/auth/permissions'
+import { useAuth } from '@/features/auth/useAuth'
 import { createCapability, pageCapabilities, updateCapability, updateCapabilityStatus } from '@/features/ai-config/api/capabilities'
 import { ResourcePageShell } from '@/features/ai-config/components/ResourcePageShell'
 import type { AiCapability, CommonStatus, RiskLevel } from '@/features/ai-config/types'
@@ -32,6 +34,7 @@ const emptyForm: CapabilityForm = {
  * 渲染 Capability 配置页。
  */
 export function CapabilitiesPage() {
+  const { hasPermission } = useAuth()
   const [pageNo] = useState(1)
   const [keyword, setKeyword] = useState('')
   const [riskLevel, setRiskLevel] = useState<RiskLevel | undefined>()
@@ -41,6 +44,11 @@ export function CapabilitiesPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [form, setForm] = useState<CapabilityForm>(emptyForm)
   const [resourceCapability, setResourceCapability] = useState<AiCapability | null>(null)
+  const actions = {
+    update: hasPermission(PERMISSIONS.AI_CAPABILITY_UPDATE),
+    updateStatus: hasPermission(PERMISSIONS.AI_CAPABILITY_UPDATE_STATUS),
+    assignResource: hasPermission(PERMISSIONS.AI_CAPABILITY_ASSIGN_RESOURCE),
+  }
 
   const loadData = useCallback(async () => {
     setError('')
@@ -82,7 +90,7 @@ export function CapabilitiesPage() {
     <ResourcePageShell
       title="能力配置"
       description="维护统一能力包、资源组合和风险等级。"
-      actions={
+      actions={hasPermission(PERMISSIONS.AI_CAPABILITY_CREATE) ? (
         <Button
           onClick={() => {
             setForm(emptyForm)
@@ -92,7 +100,7 @@ export function CapabilitiesPage() {
           <Plus data-icon="inline-start" />
           创建能力
         </Button>
-      }
+      ) : undefined}
     >
       <CapabilityToolbar
         keyword={keyword}
@@ -104,7 +112,7 @@ export function CapabilitiesPage() {
         onSearch={loadData}
       />
       {error && <div className="border-t border-border px-4 py-3 text-sm text-destructive">{error}</div>}
-      <CapabilityTable data={data} onEdit={openEditDialog} onBindResources={setResourceCapability} onToggleStatus={toggleStatus} />
+      <CapabilityTable data={data} actions={actions} onEdit={openEditDialog} onBindResources={setResourceCapability} onToggleStatus={toggleStatus} />
       <CapabilityDialog open={dialogOpen} form={form} onOpenChange={setDialogOpen} onFormChange={setForm} onSubmit={submitForm} />
       <CapabilityResourceDrawer capability={resourceCapability} onOpenChange={(open) => !open && setResourceCapability(null)} />
     </ResourcePageShell>

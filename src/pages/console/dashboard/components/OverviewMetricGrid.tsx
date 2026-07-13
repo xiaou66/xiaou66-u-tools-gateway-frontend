@@ -2,7 +2,7 @@
  * Dashboard 指标网格，统一资源规模与最近 24 小时调用口径。
  */
 import type { LucideIcon } from 'lucide-react'
-import { Boxes, BrainCircuit, CheckCircle2, CircleHelp, FolderKanban, KeyRound, Route, ServerCog, XCircle } from 'lucide-react'
+import { Boxes, BrainCircuit, CheckCircle2, CircleHelp, FolderKanban, KeyRound, Route, ServerCog, UserRound, XCircle } from 'lucide-react'
 import { Link } from 'react-router'
 import type { DashboardCallSummary, DashboardResourceSummary, DashboardResourceType } from '@/features/ai-config/types'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
@@ -37,15 +37,19 @@ const resourceMeta: Record<DashboardResourceType, { label: string; icon: LucideI
 
 /** Dashboard 指标网格属性。 */
 export type OverviewMetricGridProps = {
+  /** 用户启用数与总数。 */
+  users: { enabled: number; total: number }
   /** 资源统计。 */
   resources: DashboardResourceSummary[]
   /** 调用统计。 */
   calls: DashboardCallSummary
+  /** 是否可以进入用户管理页。 */
+  canReadUsers: boolean
 }
 
 /** 渲染资源与调用指标卡。 */
-export function OverviewMetricGrid({ resources, calls }: OverviewMetricGridProps) {
-  const metrics = [...resourceMetrics(resources), ...callMetrics(calls)]
+export function OverviewMetricGrid({ users, resources, calls, canReadUsers }: OverviewMetricGridProps) {
+  const metrics = [userMetric(users, canReadUsers), ...resourceMetrics(resources), ...callMetrics(calls)]
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 2xl:grid-cols-6">
       {metrics.map((metric) => (
@@ -53,6 +57,19 @@ export function OverviewMetricGrid({ resources, calls }: OverviewMetricGridProps
       ))}
     </div>
   )
+}
+
+/** 构建用户指标，仅在有读权限时提供管理页链接。 */
+function userMetric(users: OverviewMetricGridProps['users'], canReadUsers: boolean): MetricItem {
+  return {
+    key: 'USERS',
+    label: '用户',
+    value: String(users.enabled),
+    detail: `总计 ${users.total}`,
+    icon: UserRound,
+    href: canReadUsers ? '/console/users' : undefined,
+    managementLabel: canReadUsers ? '查看用户管理' : undefined,
+  }
 }
 
 /** 将资源接口数据转换为稳定顺序的指标。 */

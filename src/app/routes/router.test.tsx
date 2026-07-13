@@ -32,6 +32,10 @@ vi.mock('@/pages/console/capabilities/CapabilitiesPage', () => ({ CapabilitiesPa
 vi.mock('@/pages/console/mcp/McpServersPage', () => ({ McpServersPage: () => <p>MCP Server 页面</p> }))
 vi.mock('@/pages/console/tokens/McpTokensPage', () => ({ McpTokensPage: () => <p>MCP Token 页面</p> }))
 vi.mock('@/pages/console/prepare/PrepareContextPage', () => ({ PrepareContextPage: () => <p>上下文调试页面</p> }))
+vi.mock('@/pages/console/system-audit/SystemAuditPage', () => ({ SystemAuditPage: () => <p>系统审计页面</p> }))
+vi.mock('@/pages/console/users/UsersPage', () => ({ UsersPage: () => <p>用户页面</p> }))
+vi.mock('@/pages/console/roles/RolesPage', () => ({ RolesPage: () => <p>角色页面</p> }))
+vi.mock('@/pages/console/permissions/PermissionsPage', () => ({ PermissionsPage: () => <p>权限目录页面</p> }))
 
 const mockedUseAuth = vi.mocked(useAuth)
 let authState: AuthContextValue
@@ -155,5 +159,21 @@ describe('认证与权限路由', () => {
     })
     renderRoute('/')
     expect(await screen.findByText('场景页面')).toBeInTheDocument()
+  })
+
+  /** Task 5A 页面必须接入各自独立读权限，而不是共享笼统系统权限。 */
+  it.each([
+    ['/console/system-audit', 'system:audit:read', '系统审计页面'],
+    ['/console/users', 'system:user:read', '用户页面'],
+    ['/console/roles', 'system:role:read', '角色页面'],
+    ['/console/permissions', 'system:permission:read', '权限目录页面'],
+  ])('使用对应读权限保护 %s', async (path, permission, pageText) => {
+    authState = authenticated({
+      identity: { ...authenticated().identity!, permissions: [permission] },
+    })
+
+    renderRoute(path)
+
+    expect(await screen.findByText(pageText)).toBeInTheDocument()
   })
 })

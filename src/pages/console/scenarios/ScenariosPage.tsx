@@ -6,6 +6,8 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { Plus } from 'lucide-react'
+import { PERMISSIONS } from '@/features/auth/permissions'
+import { useAuth } from '@/features/auth/useAuth'
 import { createScenario, pageScenarios, updateScenario, updateScenarioStatus } from '@/features/ai-config/api/scenarios'
 import { ResourcePageShell } from '@/features/ai-config/components/ResourcePageShell'
 import type { AiScenario, CommonStatus } from '@/features/ai-config/types'
@@ -33,6 +35,7 @@ const emptyForm: ScenarioForm = {
  * 渲染 Scenario 配置页。
  */
 export function ScenariosPage() {
+  const { hasPermission } = useAuth()
   const [pageNo] = useState(1)
   const [keyword, setKeyword] = useState('')
   const [status, setStatus] = useState<CommonStatus | undefined>()
@@ -41,6 +44,11 @@ export function ScenariosPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [form, setForm] = useState<ScenarioForm>(emptyForm)
   const [bindTarget, setBindTarget] = useState<AiScenario | null>(null)
+  const actions = {
+    update: hasPermission(PERMISSIONS.AI_SCENARIO_UPDATE),
+    updateStatus: hasPermission(PERMISSIONS.AI_SCENARIO_UPDATE_STATUS),
+    assignCapability: hasPermission(PERMISSIONS.AI_SCENARIO_ASSIGN_CAPABILITY),
+  }
 
   const loadData = useCallback(async () => {
     setError('')
@@ -96,12 +104,12 @@ export function ScenariosPage() {
     <ResourcePageShell
       title="场景配置"
       description="维护研发任务场景、默认工作流、优先级和适用技术栈。"
-      actions={
+      actions={hasPermission(PERMISSIONS.AI_SCENARIO_CREATE) ? (
         <Button onClick={openCreateDialog}>
           <Plus data-icon="inline-start" />
           创建场景
         </Button>
-      }
+      ) : undefined}
     >
       <ScenarioToolbar
         keyword={keyword}
@@ -111,7 +119,7 @@ export function ScenariosPage() {
         onSearch={loadData}
       />
       {error && <div className="border-t border-border px-4 py-3 text-sm text-destructive">{error}</div>}
-      <ScenarioTable data={data} onEdit={openEditDialog} onBind={setBindTarget} onToggleStatus={toggleStatus} />
+      <ScenarioTable data={data} actions={actions} onEdit={openEditDialog} onBind={setBindTarget} onToggleStatus={toggleStatus} />
       <ScenarioDialog open={dialogOpen} form={form} onOpenChange={setDialogOpen} onFormChange={setForm} onSubmit={submitForm} />
       <ScenarioCapabilitySelectionDrawer
         scenario={bindTarget}

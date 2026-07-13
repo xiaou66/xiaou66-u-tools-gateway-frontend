@@ -729,6 +729,13 @@ export type DashboardMcpServerSummary = {
 
 /** Gateway 运行概览响应。 */
 export type DashboardOverview = {
+  /** 控制台用户启用数与总数。 */
+  users: {
+    /** 当前启用用户数。 */
+    enabled: number
+    /** 用户总数。 */
+    total: number
+  }
   /** 资源规模摘要。 */
   resources: DashboardResourceSummary[]
   /** 最近 24 小时调用摘要。 */

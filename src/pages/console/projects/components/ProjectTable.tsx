@@ -18,6 +18,15 @@ export type ProjectTableProps = {
    * 分页数据。
    */
   data: PageResult<AiProject>
+  /** 当前身份可见的项目行级动作。 */
+  actions: {
+    /** 是否可编辑项目。 */
+    update: boolean
+    /** 是否可启用或禁用项目。 */
+    updateStatus: boolean
+    /** 是否可配置项目场景。 */
+    assignScenario: boolean
+  }
   /**
    * 编辑项目回调。
    */
@@ -35,7 +44,8 @@ export type ProjectTableProps = {
 /**
  * 渲染项目配置页表格。
  */
-export function ProjectTable({ data, onEdit, onBind, onToggleStatus }: ProjectTableProps) {
+export function ProjectTable({ data, actions, onEdit, onBind, onToggleStatus }: ProjectTableProps) {
+  const showActions = actions.update || actions.updateStatus || actions.assignScenario
   return (
     <div className="flex flex-col gap-3 p-4">
       <Table>
@@ -46,13 +56,13 @@ export function ProjectTable({ data, onEdit, onBind, onToggleStatus }: ProjectTa
             <TableHead>展示名称</TableHead>
             <TableHead>默认场景标识</TableHead>
             <TableHead>状态</TableHead>
-            <TableHead className="text-right">操作</TableHead>
+            {showActions && <TableHead className="text-right">操作</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
           {data.list.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={6} className="h-32 text-center text-sm text-muted-foreground">
+              <TableCell colSpan={showActions ? 6 : 5} className="h-32 text-center text-sm text-muted-foreground">
                 暂无项目，请先创建项目配置。
               </TableCell>
             </TableRow>
@@ -66,19 +76,19 @@ export function ProjectTable({ data, onEdit, onBind, onToggleStatus }: ProjectTa
                 <TableCell>
                   <StatusBadge status={project.status} />
                 </TableCell>
-                <TableCell>
+                {showActions && <TableCell>
                   <div className="flex justify-end gap-2">
-                    <Button variant="outline" size="sm" onClick={() => onEdit(project)}>
+                    {actions.update && <Button variant="outline" size="sm" onClick={() => onEdit(project)}>
                       编辑
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={() => onBind(project)}>
+                    </Button>}
+                    {actions.assignScenario && <Button variant="outline" size="sm" onClick={() => onBind(project)}>
                       绑定场景
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => onToggleStatus(project)}>
+                    </Button>}
+                    {actions.updateStatus && <Button variant="ghost" size="sm" onClick={() => onToggleStatus(project)}>
                       {project.status === STATUS_ENABLE ? '禁用' : '启用'}
-                    </Button>
+                    </Button>}
                   </div>
-                </TableCell>
+                </TableCell>}
               </TableRow>
             ))
           )}

@@ -5,17 +5,21 @@ import { act, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getDashboardOverview } from '@/features/ai-config/api/dashboard'
+import { useAuth } from '@/features/auth/useAuth'
 import { DashboardPage } from './DashboardPage'
 
 vi.mock('@/features/ai-config/api/dashboard', () => ({
   getDashboardOverview: vi.fn(),
 }))
+vi.mock('@/features/auth/useAuth', () => ({ useAuth: vi.fn() }))
 
 const mockedGetOverview = vi.mocked(getDashboardOverview)
+const mockedUseAuth = vi.mocked(useAuth)
 
 /** 构造稳定的空流量概览，避免每个测试重复整份接口结构。 */
 function emptyOverview() {
   return {
+    users: { enabled: 3, total: 5 },
     resources: [],
     callSummary: {
       total: 0,
@@ -54,6 +58,7 @@ function renderDashboard() {
 describe('DashboardPage', () => {
   beforeEach(() => {
     mockedGetOverview.mockResolvedValue(emptyOverview())
+    mockedUseAuth.mockReturnValue({ hasPermission: () => true } as unknown as ReturnType<typeof useAuth>)
   })
 
   afterEach(() => {
@@ -125,5 +130,27 @@ describe('DashboardPage', () => {
     expect(screen.queryByText('SUCCESS')).not.toBeInTheDocument()
     expect(screen.getAllByText('成功')).not.toHaveLength(0)
     expect(screen.getByRole('link', { name: '查看 Context7' })).toHaveAttribute('href', '/console/mcp-servers')
+  })
+
+  /** 用户指标使用启用数作为主值，并在有权限时提供用户管理入口。 */
+  it('展示用户启用数和总数并按权限生成链接', async () => {
+    renderDashboard()
+
+    const userLink = await screen.findByRole('link', { name: '查看用户管理' })
+    expect(userLink).toHaveAttribute('href', '/console/users')
+    expect(userLink).toHaveTextContent('用户')
+    expect(userLink).toHaveTextContent('3')
+    expect(userLink).toHaveTextContent('总计 5')
+  })
+
+  /** 无用户读权限仍展示统计，但不得提供可绕过导航过滤的链接。 */
+  it('无用户读权限时展示用户指标但不生成链接', async () => {
+    mockedUseAuth.mockReturnValue({ hasPermission: () => false } as unknown as ReturnType<typeof useAuth>)
+    renderDashboard()
+
+    expect(await screen.findByText('用户')).toBeInTheDocument()
+    expect(screen.getByText('3')).toBeInTheDocument()
+    expect(screen.getByText('总计 5')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '查看用户管理' })).not.toBeInTheDocument()
   })
 })

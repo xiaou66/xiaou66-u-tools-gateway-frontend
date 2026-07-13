@@ -6,6 +6,8 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { Plus } from 'lucide-react'
+import { PERMISSIONS } from '@/features/auth/permissions'
+import { useAuth } from '@/features/auth/useAuth'
 import { createProject, pageProjects, updateProject, updateProjectStatus } from '@/features/ai-config/api/projects'
 import { ResourcePageShell } from '@/features/ai-config/components/ResourcePageShell'
 import type { AiProject, CommonStatus } from '@/features/ai-config/types'
@@ -33,6 +35,7 @@ const emptyForm: ProjectForm = {
  * 渲染 Project 配置页。
  */
 export function ProjectsPage() {
+  const { hasPermission } = useAuth()
   const [pageNo] = useState(1)
   const [keyword, setKeyword] = useState('')
   const [status, setStatus] = useState<CommonStatus | undefined>()
@@ -41,6 +44,11 @@ export function ProjectsPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [form, setForm] = useState<ProjectForm>(emptyForm)
   const [bindTarget, setBindTarget] = useState<AiProject | null>(null)
+  const actions = {
+    update: hasPermission(PERMISSIONS.AI_PROJECT_UPDATE),
+    updateStatus: hasPermission(PERMISSIONS.AI_PROJECT_UPDATE_STATUS),
+    assignScenario: hasPermission(PERMISSIONS.AI_PROJECT_ASSIGN_SCENARIO),
+  }
 
   const loadData = useCallback(async () => {
     setError('')
@@ -96,12 +104,12 @@ export function ProjectsPage() {
     <ResourcePageShell
       title="项目配置"
       description="维护项目元数据、默认场景、普通标签和技术栈标签。"
-      actions={
+      actions={hasPermission(PERMISSIONS.AI_PROJECT_CREATE) ? (
         <Button onClick={openCreateDialog}>
           <Plus data-icon="inline-start" />
           创建项目
         </Button>
-      }
+      ) : undefined}
     >
       <ProjectToolbar
         keyword={keyword}
@@ -111,7 +119,7 @@ export function ProjectsPage() {
         onSearch={loadData}
       />
       {error && <div className="border-t border-border px-4 py-3 text-sm text-destructive">{error}</div>}
-      <ProjectTable data={data} onEdit={openEditDialog} onBind={setBindTarget} onToggleStatus={toggleStatus} />
+      <ProjectTable data={data} actions={actions} onEdit={openEditDialog} onBind={setBindTarget} onToggleStatus={toggleStatus} />
       <ProjectDialog open={dialogOpen} form={form} onOpenChange={setDialogOpen} onFormChange={setForm} onSubmit={submitForm} />
       <ProjectScenarioSelectionDrawer
         project={bindTarget}

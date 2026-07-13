@@ -34,6 +34,8 @@ export type SkillSourcePanelProps = {
   checkingSourceIds: Set<number>
   /** 正在应用更新的来源集合，用于禁用重复操作。 */
   applyingSourceIds: Set<number>
+  /** 是否可应用 Skill Source 更新。 */
+  canApplyUpdate: boolean
   /** 选择来源回调。 */
   onSelectSource: (source: SkillSource) => void
   /** 应用来源更新回调。 */
@@ -51,6 +53,7 @@ export function SkillSourcePanel({
   sourceStates,
   checkingSourceIds,
   applyingSourceIds,
+  canApplyUpdate,
   onSelectSource,
   onApplyUpdate,
 }: SkillSourcePanelProps) {
@@ -98,7 +101,14 @@ export function SkillSourcePanel({
                       </div>
                     </TableCell>
                     <TableCell>
-                      <SourceStatusBadge source={source} inlineState={inlineState} checking={checking} applying={applying} onApplyUpdate={onApplyUpdate} />
+                      <SourceStatusBadge
+                        source={source}
+                        inlineState={inlineState}
+                        checking={checking}
+                        applying={applying}
+                        canApplyUpdate={canApplyUpdate}
+                        onApplyUpdate={onApplyUpdate}
+                      />
                     </TableCell>
                     <TableCell>
                       <div className="flex justify-end gap-2">
@@ -187,12 +197,14 @@ function SourceStatusBadge({
   inlineState,
   checking,
   applying,
+  canApplyUpdate,
   onApplyUpdate,
 }: {
   source: SkillSource
   inlineState: SkillSourceInlineState
   checking: boolean
   applying: boolean
+  canApplyUpdate: boolean
   onApplyUpdate: (source: SkillSource) => void
 }) {
   if (checking || inlineState === 'checking') {
@@ -212,6 +224,9 @@ function SourceStatusBadge({
     )
   }
   if (inlineState === 'updateAvailable' || source.scanStatus === 'UPDATE_AVAILABLE') {
+    if (!canApplyUpdate) {
+      return <Badge>有更新</Badge>
+    }
     return (
       <button type="button" className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => onApplyUpdate(source)}>
         <Badge className="cursor-pointer">有更新</Badge>
