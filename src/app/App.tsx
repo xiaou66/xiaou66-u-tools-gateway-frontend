@@ -7,6 +7,7 @@
 import { RouterProvider } from 'react-router'
 import { router } from '@/app/routes/router'
 import { Toaster } from '@/shared/components/ui/sonner'
+import { AuthProvider } from '@/features/auth/AuthProvider'
 
 /**
  * 渲染应用路由容器。
@@ -16,10 +17,10 @@ import { Toaster } from '@/shared/components/ui/sonner'
  */
 function App() {
   return (
-    <>
+    <AuthProvider>
       <RouterProvider router={router} />
       <Toaster />
-    </>
+    </AuthProvider>
   )
 }
 

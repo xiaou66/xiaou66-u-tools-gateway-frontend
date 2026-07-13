@@ -11,6 +11,12 @@ import { ApiError, type CommonResult } from '@/shared/api/types'
 
 const SUCCESS_CODE = 0
 const UNAUTHORIZED_STATUS = 401
+const FORBIDDEN_CODE = 403
+
+/** 权限不足后通知认证状态重新读取服务端权限。 */
+export const AUTH_PERMISSION_REFRESH_EVENT = 'auth:permission-refresh'
+/** 会话失效后通知认证状态清除内存身份。 */
+export const AUTH_UNAUTHORIZED_EVENT = 'auth:unauthorized'
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || ''
 
@@ -31,10 +37,7 @@ const apiFetch = ofetch.create({
       return
     }
 
-    clearToken()
-    if (window.location.pathname !== '/login') {
-      window.location.assign('/login')
-    }
+    handleUnauthorized()
   },
 })
 
@@ -97,12 +100,42 @@ async function request<T>(
   try {
     const result = await apiFetch<CommonResult<T>>(url, options)
     if (result.code !== SUCCESS_CODE) {
+      handleBusinessAuthCode(result.code)
       throw new ApiError(result.msg || '请求失败', { code: result.code })
     }
     return result.data
   } catch (error) {
     throw normalizeError(error)
   }
+}
+
+/**
+ * 处理统一响应中的认证业务码。
+ *
+ * 401 表示当前会话不可再使用；403 仅表示权限不足，必须保留 Token 并通知
+ * 集中认证状态刷新，避免把授权失败错误地升级成退出。
+ */
+function handleBusinessAuthCode(code: number): void {
+  if (code === UNAUTHORIZED_STATUS) {
+    handleUnauthorized()
+    return
+  }
+
+  if (code === FORBIDDEN_CODE) {
+    window.dispatchEvent(new Event(AUTH_PERMISSION_REFRESH_EVENT))
+  }
+}
+
+/** 清理失效会话，并通过浏览器历史事件让路由立即切换到登录页。 */
+function handleUnauthorized(): void {
+  clearToken()
+  window.dispatchEvent(new Event(AUTH_UNAUTHORIZED_EVENT))
+  if (window.location.pathname === '/login') {
+    return
+  }
+
+  window.history.replaceState(null, '', '/login')
+  window.dispatchEvent(new PopStateEvent('popstate'))
 }
 
 /**

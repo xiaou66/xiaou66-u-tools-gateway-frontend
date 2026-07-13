@@ -5,7 +5,8 @@
  * 操作。具体资源页面通过 Outlet 渲染，避免每个页面重复实现壳层。
  */
 import { useState } from 'react'
-import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router'
+import { toast } from 'sonner'
 import {
   Boxes,
   BrainCircuit,
@@ -21,7 +22,7 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
-import { clearToken, hasToken } from '@/shared/api/token'
+import { useAuth } from '@/features/auth/useAuth'
 import { cn } from '@/shared/lib/utils'
 
 const navItems = [
@@ -43,14 +44,15 @@ export function ConsoleLayout() {
   const [collapsed, setCollapsed] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
+  const { logout } = useAuth()
 
-  if (!hasToken()) {
-    return <Navigate to="/login" replace />
-  }
-
-  const logout = () => {
-    clearToken()
-    navigate('/login', { replace: true })
+  const handleLogout = async () => {
+    try {
+      await logout()
+      navigate('/login', { replace: true })
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '退出失败')
+    }
   }
 
   return (
@@ -93,7 +95,7 @@ export function ConsoleLayout() {
             <ChevronLeft className={cn('transition-transform', collapsed && 'rotate-180')} />
             {!collapsed && <span>收起菜单</span>}
           </Button>
-          <Button variant="ghost" className="w-full justify-start" onClick={logout}>
+          <Button variant="ghost" className="w-full justify-start" onClick={handleLogout}>
             <LogOut />
             {!collapsed && <span>退出</span>}
           </Button>

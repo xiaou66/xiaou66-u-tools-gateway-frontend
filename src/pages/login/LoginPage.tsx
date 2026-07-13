@@ -1,9 +1,8 @@
 /**
  * AI 网关管理后台登录页。
  *
- * 该页面作为系统访问入口，负责呈现登录表单、执行前端边界校验，并为后续
- * 接入真实认证接口保留稳定调用边界。当前实现使用开发态 token 完成控制台
- * 路由联通，真实认证接入时只需要替换登录请求。
+ * 该页面作为系统访问入口，负责呈现登录表单和执行前端可确定的输入校验；
+ * 真实会话建立与 Token 持久化统一交给认证 Provider。
  */
 import type { ChangeEvent, FormEvent } from 'react'
 import { useState } from 'react'
@@ -13,14 +12,17 @@ import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/aler
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
-import { DEV_LOGIN_TOKEN, setToken } from '@/shared/api/token'
+import { useAuth } from '@/features/auth/useAuth'
+import { firstAccessiblePath } from '@/features/auth/permissions'
+import { ApiError } from '@/shared/api/types'
 import './LoginPage.css'
 
 const USERNAME_MIN_LENGTH = 3
 const USERNAME_MAX_LENGTH = 32
-const PASSWORD_MIN_LENGTH = 6
-const PASSWORD_MAX_LENGTH = 64
-const LOGIN_DELAY_MS = 450
+const PASSWORD_MIN_LENGTH = 8
+const PASSWORD_MAX_LENGTH = 32
+const UNAUTHORIZED_CODE = 401
+const LOGIN_FAILED_MESSAGE = '用户名或密码错误'
 
 type FieldErrors = {
   username?: string
@@ -30,11 +32,6 @@ type FieldErrors = {
 type LoginForm = {
   username: string
   password: string
-}
-
-type LoginResult = {
-  ok: boolean
-  message: string
 }
 
 type LoginFieldProps = {
@@ -111,11 +108,11 @@ function MetricItem({ title, description }: { title: string; description: string
  */
 function LoginFormPanel() {
   const navigate = useNavigate()
+  const { login } = useAuth()
   const [form, setForm] = useState<LoginForm>({ username: '', password: '' })
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [formMessage, setFormMessage] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isLoginSuccessful, setIsLoginSuccessful] = useState(false)
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -123,7 +120,6 @@ function LoginFormPanel() {
     const nextErrors = validateLoginForm(form)
     setFieldErrors(nextErrors)
     setFormMessage('')
-    setIsLoginSuccessful(false)
 
     if (hasFieldErrors(nextErrors)) {
       return
@@ -132,19 +128,13 @@ function LoginFormPanel() {
     setIsSubmitting(true)
 
     try {
-      const result = await login(form)
-
-      if (!result.ok) {
-        setFormMessage(result.message)
-        return
-      }
-
-      setToken(DEV_LOGIN_TOKEN)
-      setIsLoginSuccessful(true)
-      setFormMessage('登录成功，正在进入控制台。')
-      navigate('/console/projects')
-    } catch {
-      setFormMessage('登录服务暂时不可用，请稍后重试。')
+      const result = await login({ ...form, username: form.username.trim() })
+      const destination = result.mustChangePassword
+        ? '/change-password'
+        : firstAccessiblePath(result.permissions)
+      navigate(destination, { replace: true })
+    } catch (error) {
+      setFormMessage(loginErrorMessage(error))
     } finally {
       setIsSubmitting(false)
     }
@@ -158,7 +148,7 @@ function LoginFormPanel() {
   return (
     <section className="login-page__panel" aria-labelledby="login-form-title">
       <PanelHeading />
-      <FormAlert message={formMessage} isSuccessful={isLoginSuccessful} />
+      <FormAlert message={formMessage} />
       <form className="login-page__form" noValidate onSubmit={handleSubmit}>
         <LoginField
           id="username"
@@ -181,7 +171,7 @@ function LoginFormPanel() {
           className="login-page__submit"
           size="lg"
           type="submit"
-          disabled={isSubmitting || isLoginSuccessful}
+          disabled={isSubmitting}
         >
           {isSubmitting ? '登录中...' : '登录'}
         </Button>
@@ -207,19 +197,27 @@ function PanelHeading() {
 /**
  * 登录结果提示。
  *
- * 成功与失败共用顶部提示区域，避免在字段下方暴露账号存在性等认证细节。
+ * 认证失败统一使用顶部提示区域，避免在字段下方暴露账号存在性等认证细节。
  */
-function FormAlert({ message, isSuccessful }: { message: string; isSuccessful: boolean }) {
+function FormAlert({ message }: { message: string }) {
   if (!message) {
     return null
   }
 
   return (
-    <Alert className="login-page__alert" variant={isSuccessful ? 'default' : 'destructive'}>
-      <AlertTitle>{isSuccessful ? '登录成功' : '登录失败'}</AlertTitle>
+    <Alert className="login-page__alert" variant="destructive">
+      <AlertTitle>登录失败</AlertTitle>
       <AlertDescription>{message}</AlertDescription>
     </Alert>
   )
+}
+
+/** 登录认证失败使用统一文案，网络或服务异常使用明确可重试提示。 */
+function loginErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.code === UNAUTHORIZED_CODE) {
+    return LOGIN_FAILED_MESSAGE
+  }
+  return '登录服务暂时不可用，请稍后重试。'
 }
 
 /**
@@ -292,37 +290,4 @@ function validateLoginForm(form: LoginForm): FieldErrors {
  */
 function hasFieldErrors(errors: FieldErrors): boolean {
   return Boolean(errors.username || errors.password)
-}
-
-/**
- * 预留登录接口。
- *
- * 当前项目没有认证服务，该函数以异步边界模拟真实登录调用。后续接入后端时，
- * 应保持调用方只依赖 `LoginResult`，并在这里替换为真实 HTTP 请求。
- */
-async function login(form: LoginForm): Promise<LoginResult> {
-  await wait(LOGIN_DELAY_MS)
-
-  if (form.username.trim().toLowerCase() === 'error') {
-    return {
-      ok: false,
-      message: '用户名或密码错误，请检查后重试。',
-    }
-  }
-
-  return {
-    ok: true,
-    message: '登录成功。',
-  }
-}
-
-/**
- * 模拟认证请求耗时。
- *
- * 该延迟只用于表现提交中的禁用状态，接入真实 API 后应删除该函数和调用。
- */
-function wait(delayMs: number): Promise<void> {
-  return new Promise((resolve) => {
-    window.setTimeout(resolve, delayMs)
-  })
 }
