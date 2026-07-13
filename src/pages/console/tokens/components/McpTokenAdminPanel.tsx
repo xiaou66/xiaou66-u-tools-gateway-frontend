@@ -4,7 +4,7 @@
  * 该面板只由具备 `ai:mcp-token:manage-all` 的页面分支挂载，提供服务端分页、
  * 安全元数据筛选和二次确认禁用，不承载明文、创建、编辑或删除能力。
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Ban, Search } from 'lucide-react'
 import { disableAnyMcpToken, pageAllMcpTokens } from '@/features/ai-config/api/mcpTokens'
 import { StatusBadge } from '@/features/ai-config/components/StatusBadge'
@@ -23,7 +23,7 @@ import {
   AlertDialogTitle,
 } from '@/shared/components/ui/alert-dialog'
 import { Button } from '@/shared/components/ui/button'
-import { Field, FieldGroup, FieldLabel } from '@/shared/components/ui/field'
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/shared/components/ui/field'
 import { Input } from '@/shared/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select'
 import { Skeleton } from '@/shared/components/ui/skeleton'
@@ -33,6 +33,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 const PAGE_SIZE = 20
 /** 未筛选状态的稳定表单值。 */
 const ALL_STATUSES = 'all'
+/** 用户 ID 仅允许不带符号和小数部分的十进制正整数。 */
+const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/
+/** 用户 ID 校验的稳定错误文案。 */
+const INVALID_USER_ID_MESSAGE = '用户 ID 必须是有效的正整数'
+/** 非 Error API 拒绝必须交给 React 错误边界。 */
+const API_BOUNDARY_ERROR_MESSAGE = '全局 MCP Token API 边界收到非 Error 异常'
 
 /** 管理筛选表单状态。 */
 type AdminTokenFilters = {
@@ -54,30 +60,64 @@ function useMcpTokenAdminPanel() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [disabling, setDisabling] = useState<AdminMcpAccessToken | null>(null)
+  const [userIdError, setUserIdError] = useState('')
+  const [boundaryError, setBoundaryError] = useState<TypeError | null>(null)
+  const latestRequestId = useRef(0)
 
-  /** 读取当前管理分页，非 Error 拒绝会显式终止异步边界。 */
+  /** 保留服务端 Error 消息，并将协议外拒绝转换为渲染期异常。 */
+  const apiErrorMessage = useCallback((reason: unknown): string | null => {
+    if (reason instanceof Error) return reason.message
+    setBoundaryError(new TypeError(API_BOUNDARY_ERROR_MESSAGE))
+    return null
+  }, [])
+
+  /** 读取当前管理分页，仅允许最后发起的请求提交状态，避免旧响应覆盖新筛选。 */
   const loadPage = useCallback(async () => {
+    const requestId = latestRequestId.current + 1
+    latestRequestId.current = requestId
     setLoading(true)
     setError('')
     try {
-      setData(await pageAllMcpTokens({ pageNo, pageSize: PAGE_SIZE, ...query }))
+      const nextData = await pageAllMcpTokens({ pageNo, pageSize: PAGE_SIZE, ...query })
+      if (requestId !== latestRequestId.current) return
+      setData(nextData)
     } catch (reason) {
-      if (!(reason instanceof Error)) throw new TypeError('全局 MCP Token API 边界收到非 Error 异常')
-      setError(reason.message)
+      if (requestId !== latestRequestId.current) return
+      const message = apiErrorMessage(reason)
+      if (message) setError(message)
     } finally {
-      setLoading(false)
+      if (requestId === latestRequestId.current) setLoading(false)
     }
-  }, [pageNo, query])
+  }, [apiErrorMessage, pageNo, query])
 
   useEffect(() => { void loadPage() }, [loadPage])
 
-  /** 提交筛选并回到第一页。 */
+  /** 提交合法筛选并回到第一页，空白用户 ID 表示移除该筛选。 */
   const search = () => {
+    const userIdInput = filters.userId.trim()
+    if (userIdInput && !POSITIVE_INTEGER_PATTERN.test(userIdInput)) {
+      setUserIdError(INVALID_USER_ID_MESSAGE)
+      return
+    }
+    const userId = userIdInput ? Number(userIdInput) : undefined
+    if (userId !== undefined && (!Number.isSafeInteger(userId) || userId <= 0)) {
+      setUserIdError(INVALID_USER_ID_MESSAGE)
+      return
+    }
+    const nextQuery: Pick<AdminMcpAccessTokenPageRequest, 'userId' | 'status'> = {}
+    if (userId !== undefined) nextQuery.userId = userId
+    if (filters.status !== ALL_STATUSES) {
+      nextQuery.status = Number(filters.status) as AdminMcpAccessToken['status']
+    }
+    setUserIdError('')
     setPageNo(1)
-    setQuery({
-      userId: filters.userId ? Number(filters.userId) : undefined,
-      status: filters.status === ALL_STATUSES ? undefined : Number(filters.status) as AdminMcpAccessToken['status'],
-    })
+    setQuery(nextQuery)
+  }
+
+  /** 更新用户 ID 文本，并在重新输入时移除上一轮字段错误。 */
+  const setUserId = (userId: string) => {
+    setFilters((current) => ({ ...current, userId }))
+    if (userIdError) setUserIdError('')
   }
 
   /** 二次确认后只禁用目标 Token，并刷新当前服务端分页。 */
@@ -88,22 +128,26 @@ function useMcpTokenAdminPanel() {
       setDisabling(null)
       await loadPage()
     } catch (reason) {
-      if (!(reason instanceof Error)) throw new TypeError('全局 MCP Token API 边界收到非 Error 异常')
-      setError(reason.message)
+      const message = apiErrorMessage(reason)
+      if (message) setError(message)
     }
   }
 
-  return { pageNo, setPageNo, filters, setFilters, query, data, loading, error, disabling, setDisabling, search, confirmDisable }
+  return {
+    pageNo, setPageNo, filters, setFilters, query, data, loading, error, disabling,
+    setDisabling, userIdError, boundaryError, setUserId, search, confirmDisable,
+  }
 }
 
 /** 渲染具备权限后才会挂载的全局 Token 管理面板。 */
 export function McpTokenAdminPanel() {
   const state = useMcpTokenAdminPanel()
+  if (state.boundaryError) throw state.boundaryError
   const pageCount = Math.max(1, Math.ceil(state.data.total / PAGE_SIZE))
   return (
     <div className="flex flex-col gap-4 p-4">
       <FieldGroup className="rounded-lg border p-4 md:flex-row md:items-end">
-        <Field><FieldLabel htmlFor="admin-token-user-id">用户 ID</FieldLabel><Input id="admin-token-user-id" inputMode="numeric" value={state.filters.userId} onChange={(event) => state.setFilters({ ...state.filters, userId: event.target.value })} /></Field>
+        <Field data-invalid={Boolean(state.userIdError)}><FieldLabel htmlFor="admin-token-user-id">用户 ID</FieldLabel><Input id="admin-token-user-id" inputMode="numeric" value={state.filters.userId} aria-invalid={Boolean(state.userIdError)} onChange={(event) => state.setUserId(event.target.value)} /><FieldError>{state.userIdError}</FieldError></Field>
         <Field><FieldLabel htmlFor="admin-token-status">Token 状态</FieldLabel><Select value={state.filters.status} onValueChange={(status) => state.setFilters({ ...state.filters, status })}><SelectTrigger id="admin-token-status" aria-label="Token 状态"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem value={ALL_STATUSES}>全部状态</SelectItem><SelectItem value={String(STATUS_ENABLE)}>已启用</SelectItem><SelectItem value={String(STATUS_DISABLE)}>已禁用</SelectItem></SelectGroup></SelectContent></Select></Field>
         <Button variant="outline" onClick={state.search}><Search data-icon="inline-start" />查询全部 Token</Button>
       </FieldGroup>

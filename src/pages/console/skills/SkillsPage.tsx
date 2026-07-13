@@ -9,7 +9,7 @@ import { GitBranchPlus, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { PERMISSIONS } from '@/features/auth/permissions'
 import { useAuth } from '@/features/auth/useAuth'
-import { createSkillDraft, listInstalledSkills, publishSkillDraft } from '@/features/ai-config/api/skillDrafts'
+import { listInstalledSkills, publishActiveSkillDraft } from '@/features/ai-config/api/skillDrafts'
 import {
   applySkillSourceUpdate,
   checkSkillSourceUpdate,
@@ -232,6 +232,7 @@ export function SkillsPage() {
   const [sourceForm, setSourceForm] = useState<ImportGithubSkillSourceRequest>(emptySourceForm)
   const [publishingSkill, setPublishingSkill] = useState<InstalledSkill | null>(null)
   const [publishing, setPublishing] = useState(false)
+  const [boundaryError, setBoundaryError] = useState<TypeError | null>(null)
   const collections = useSkillCollections(view)
   const activity = useSkillSourceActivity()
   const updates = useSkillUpdateActions(collections, activity)
@@ -267,22 +268,27 @@ export function SkillsPage() {
     }
   }
 
-  /** 创建或复用 CUSTOM 活跃草稿，确认后发布并刷新运行态快照。 */
+  /** 直接发布 CUSTOM Skill 已有活跃草稿，避免发布权限隐式获得编辑能力。 */
   const publishCustomSkill = async () => {
     if (!publishingSkill || publishingSkill.originType !== 'CUSTOM' || !canPublish) return
     setPublishing(true)
     try {
-      const draftId = await createSkillDraft({ installedSkillId: publishingSkill.id })
-      await publishSkillDraft(draftId)
+      await publishActiveSkillDraft(publishingSkill.id)
       setPublishingSkill(null)
       toast.success('CUSTOM Skill 已发布。')
       await collections.loadInstalledSkills()
-    } catch (err) {
-      toast.error(errorMessage(err, '发布 CUSTOM Skill 失败'))
+    } catch (reason) {
+      if (reason instanceof Error) {
+        toast.error(reason.message)
+      } else {
+        setBoundaryError(new TypeError('Skill 发布 API 边界收到非 Error 异常'))
+      }
     } finally {
       setPublishing(false)
     }
   }
+
+  if (boundaryError) throw boundaryError
 
   return (
     <ResourcePageShell

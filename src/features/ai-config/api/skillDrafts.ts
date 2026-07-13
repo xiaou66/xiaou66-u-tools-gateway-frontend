@@ -54,3 +54,10 @@ export function deleteSkillDraftFile(body: DeleteSkillDraftFileRequest): Promise
 export function publishSkillDraft(draftId: number): Promise<number> {
   return apiPost(`/admin/ai/skill-drafts/publish?draftId=${draftId}`)
 }
+
+/**
+ * 按运行态 Skill 发布已有活跃草稿，供仅具备发布权限的操作入口使用。
+ */
+export function publishActiveSkillDraft(installedSkillId: number): Promise<number> {
+  return apiPost(`/admin/ai/skill-drafts/publish-active?installedSkillId=${installedSkillId}`)
+}

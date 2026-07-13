@@ -15,11 +15,26 @@ import { pageCapabilities } from '@/features/ai-config/api/capabilities'
 import { pageMcpServers } from '@/features/ai-config/api/mcpServers'
 import { createSkillDraft, listInstalledSkills, publishSkillDraft } from '@/features/ai-config/api/skillDrafts'
 import { listSkillSourceEntries, listSkillSources } from '@/features/ai-config/api/skillSources'
+import { ExpectedErrorBoundary } from '@/test/ExpectedErrorBoundary'
 import { ProjectsPage } from './projects/ProjectsPage'
 import { ScenariosPage } from './scenarios/ScenariosPage'
 import { CapabilitiesPage } from './capabilities/CapabilitiesPage'
 import { McpServersPage } from './mcp/McpServersPage'
 import { SkillsPage } from './skills/SkillsPage'
+
+const skillDraftApiMocks = vi.hoisted(() => ({
+  /** publish-only 管理端点 mock。 */
+  publishActiveSkillDraft: vi.fn(),
+}))
+
+const toastMocks = vi.hoisted(() => ({
+  /** 错误反馈 mock。 */
+  error: vi.fn(),
+  /** 信息反馈 mock。 */
+  info: vi.fn(),
+  /** 成功反馈 mock。 */
+  success: vi.fn(),
+}))
 
 vi.mock('@/features/auth/useAuth', () => ({ useAuth: vi.fn() }))
 vi.mock('@/features/ai-config/api/projects', () => ({
@@ -53,8 +68,10 @@ vi.mock('@/features/ai-config/api/mcpServers', () => ({
 vi.mock('@/features/ai-config/api/skillDrafts', () => ({
   createSkillDraft: vi.fn(),
   listInstalledSkills: vi.fn(),
+  publishActiveSkillDraft: skillDraftApiMocks.publishActiveSkillDraft,
   publishSkillDraft: vi.fn(),
 }))
+vi.mock('sonner', () => ({ toast: toastMocks }))
 vi.mock('@/features/ai-config/api/skillSources', () => ({
   applySkillSourceUpdate: vi.fn(),
   checkSkillSourceUpdate: vi.fn(),
@@ -132,6 +149,7 @@ describe('AI 配置页逐动作权限', () => {
     }])
     vi.mocked(createSkillDraft).mockResolvedValue(77)
     vi.mocked(publishSkillDraft).mockResolvedValue(3)
+    skillDraftApiMocks.publishActiveSkillDraft.mockResolvedValue(3)
   })
 
   it.each([
@@ -224,7 +242,7 @@ describe('AI 配置页逐动作权限', () => {
     expectOnlyAction(action, ['编辑目录', '回退', '发布草稿'])
   })
 
-  /** 发布权限只为 CUSTOM Skill 开放，并串联草稿创建、确认发布和列表刷新。 */
+  /** 发布权限只为 CUSTOM Skill 开放，并直接发布已有活跃草稿后刷新列表。 */
   it('仅发布权限可确认发布 CUSTOM Skill 草稿', async () => {
     usePermissions([PERMISSIONS.AI_SKILL_PUBLISH])
     vi.mocked(listInstalledSkills).mockResolvedValue([
@@ -244,9 +262,47 @@ describe('AI 配置页逐动作权限', () => {
     expect(dialog).toHaveTextContent('发布会切换当前运行态快照')
     await actor.click(within(dialog).getByRole('button', { name: '确认发布' }))
 
-    await waitFor(() => expect(createSkillDraft).toHaveBeenCalledWith({ installedSkillId: 7 }))
-    expect(publishSkillDraft).toHaveBeenCalledWith(77)
+    await waitFor(() => expect(skillDraftApiMocks.publishActiveSkillDraft).toHaveBeenCalledWith(7))
+    expect(createSkillDraft).not.toHaveBeenCalled()
+    expect(publishSkillDraft).not.toHaveBeenCalled()
     await waitFor(() => expect(listInstalledSkills).toHaveBeenCalledTimes(2))
+  })
+
+  /** 服务端 Error 消息必须保留，不能替换为通用发布失败文案。 */
+  it('发布活跃草稿的 Error 消息进入 toast', async () => {
+    usePermissions([PERMISSIONS.AI_SKILL_PUBLISH])
+    vi.mocked(listInstalledSkills).mockResolvedValue([
+      { id: 7, skillKey: 'custom', name: '自建 Skill', originType: 'CUSTOM', snapshotId: 4, status: 1 },
+    ])
+    skillDraftApiMocks.publishActiveSkillDraft.mockRejectedValueOnce(new Error('当前没有可发布草稿'))
+    const actor = userEvent.setup()
+    render(<SkillsPage />)
+
+    await actor.click(await screen.findByRole('radio', { name: '运行态 Skills' }))
+    await actor.click(await screen.findByRole('button', { name: '发布草稿' }))
+    await actor.click(screen.getByRole('button', { name: '确认发布' }))
+
+    await waitFor(() => expect(toastMocks.error).toHaveBeenCalledWith('当前没有可发布草稿'))
+  })
+
+  /** 非 Error 拒绝必须进入 React ErrorBoundary，不能形成 fallback toast。 */
+  it('发布活跃草稿的非 Error 异常抛出固定 TypeError', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    usePermissions([PERMISSIONS.AI_SKILL_PUBLISH])
+    vi.mocked(listInstalledSkills).mockResolvedValue([
+      { id: 7, skillKey: 'custom', name: '自建 Skill', originType: 'CUSTOM', snapshotId: 4, status: 1 },
+    ])
+    skillDraftApiMocks.publishActiveSkillDraft.mockRejectedValueOnce('invalid rejection')
+    const actor = userEvent.setup()
+    render(<ExpectedErrorBoundary><SkillsPage /></ExpectedErrorBoundary>)
+
+    await actor.click(await screen.findByRole('radio', { name: '运行态 Skills' }))
+    await actor.click(await screen.findByRole('button', { name: '发布草稿' }))
+    await actor.click(screen.getByRole('button', { name: '确认发布' }))
+
+    expect(await screen.findByText('TypeError:Skill 发布 API 边界收到非 Error 异常')).toBeInTheDocument()
+    expect(toastMocks.error).not.toHaveBeenCalled()
+    consoleError.mockRestore()
   })
 
   /** 编辑和回滚权限不得隐式获得 CUSTOM 发布能力。 */
