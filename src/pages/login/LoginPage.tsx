@@ -103,8 +103,8 @@ function MetricItem({ title, description }: { title: string; description: string
 /**
  * 登录表单区。
  *
- * 该组件集中管理当前页面可确定的输入边界和交互状态，真实认证、会话持久化
- * 与跳转策略保留给后续业务层接入，避免静态前端提前固化后端协议。
+ * 该组件集中管理当前页面可确定的输入边界和交互状态；认证 Provider 负责
+ * 真实会话、Token 持久化和身份状态，页面只根据认证结果选择目标路由。
  */
 function LoginFormPanel() {
   const navigate = useNavigate()

@@ -6,6 +6,7 @@ import type {
   AiMcpAccessToken,
   AiMcpAccessTokenCreateRequest,
   CreatedMcpAccessToken,
+  McpTokenCreateProjectOption,
 } from '@/features/ai-config/types'
 
 /**
@@ -13,6 +14,15 @@ import type {
  */
 export function listMcpTokens(): Promise<AiMcpAccessToken[]> {
   return apiGet('/app/ai/mcp-tokens/list')
+}
+
+/**
+ * 查询当前用户创建 Token 所需的安全项目与场景选项。
+ *
+ * 该端点只要求有效登录态，不依赖后台项目或场景读取权限。
+ */
+export function listMcpTokenCreateOptions(): Promise<McpTokenCreateProjectOption[]> {
+  return apiGet('/app/ai/mcp-tokens/create-options')
 }
 
 /**

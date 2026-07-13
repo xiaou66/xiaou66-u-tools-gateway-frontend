@@ -1,11 +1,14 @@
 /**
  * MCP Token 创建弹窗。
+ *
+ * 该组件只消费自有 Token 创建选项的安全投影，并从所选项目的内嵌场景中
+ * 构造场景列表，避免依赖后台配置读取权限。
  */
 import { useMemo, useState } from 'react'
 import { Copy } from 'lucide-react'
 import { toast } from 'sonner'
 import { createMcpToken } from '@/features/ai-config/api/mcpTokens'
-import type { AiProject, AiScenario, CreatedMcpAccessToken } from '@/features/ai-config/types'
+import type { CreatedMcpAccessToken, McpTokenCreateProjectOption } from '@/features/ai-config/types'
 import { Button } from '@/shared/components/ui/button'
 import {
   Dialog,
@@ -28,22 +31,33 @@ import {
 const NO_SCENARIO = 'default'
 
 export type McpTokenForm = {
+  /** Token 展示名称。 */
   name: string
+  /** 绑定项目主键。 */
   projectId?: number
+  /** 可选绑定场景主键。 */
   scenarioId?: number
+  /** 可选过期时间。 */
   expiresAt?: string
 }
 
+/** MCP Token 创建弹窗参数。 */
 export type McpTokenCreateDialogProps = {
+  /** 弹窗是否打开。 */
   open: boolean
+  /** 当前创建表单。 */
   form: McpTokenForm
+  /** 创建成功后只展示一次的 Token。 */
   created: CreatedMcpAccessToken | null
-  projects: AiProject[]
-  scenarios: AiScenario[]
-  scenarioIdsByProject: Record<number, number[]>
+  /** 当前用户可用于创建 Token 的安全项目选项。 */
+  projects: McpTokenCreateProjectOption[]
+  /** 弹窗开关回调。 */
   onOpenChange: (open: boolean) => void
+  /** 表单变更回调。 */
   onFormChange: (form: McpTokenForm) => void
+  /** 创建成功回调。 */
   onCreated: (created: CreatedMcpAccessToken) => void
+  /** 创建后刷新 Token 列表。 */
   onRefresh: () => Promise<void>
 }
 
@@ -55,8 +69,6 @@ export function McpTokenCreateDialog({
   form,
   created,
   projects,
-  scenarios,
-  scenarioIdsByProject,
   onOpenChange,
   onFormChange,
   onCreated,
@@ -65,10 +77,10 @@ export function McpTokenCreateDialog({
   const [client, setClient] = useState<McpClient>('claude')
   const [transport, setTransport] = useState<McpTransport>('STREAMABLE_HTTP')
   const transports = availableTransports(client)
-  const availableScenarios = useMemo(() => {
-    const ids = new Set(form.projectId ? scenarioIdsByProject[form.projectId] || [] : [])
-    return scenarios.filter((scenario) => ids.has(scenario.id))
-  }, [form.projectId, scenarioIdsByProject, scenarios])
+  const availableScenarios = useMemo(
+    () => projects.find((project) => project.id === form.projectId)?.scenarios ?? [],
+    [form.projectId, projects],
+  )
   const clientConfig = useMemo(() => {
     if (!created) {
       return ''
@@ -90,6 +102,7 @@ export function McpTokenCreateDialog({
     }
   }
 
+  /** 提交当前安全选项中的项目和场景，并切换到一次性明文展示。 */
   const submit = async () => {
     if (!form.projectId) {
       return
@@ -104,6 +117,7 @@ export function McpTokenCreateDialog({
     await onRefresh()
   }
 
+  /** 复制仅在当前弹窗生命周期存在的客户端配置。 */
   const copyConfig = async () => {
     await navigator.clipboard.writeText(clientConfig)
     toast.success('客户端配置已复制')

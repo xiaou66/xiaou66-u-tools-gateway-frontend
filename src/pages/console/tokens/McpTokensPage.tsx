@@ -3,13 +3,19 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { KeyRound, Plus } from 'lucide-react'
-import { pageProjects } from '@/features/ai-config/api/projects'
-import { pageScenarios } from '@/features/ai-config/api/scenarios'
-import { listProjectScenarioRelations } from '@/features/ai-config/api/relations'
-import { deleteMcpToken, disableMcpToken, listMcpTokens } from '@/features/ai-config/api/mcpTokens'
+import {
+  deleteMcpToken,
+  disableMcpToken,
+  listMcpTokenCreateOptions,
+  listMcpTokens,
+} from '@/features/ai-config/api/mcpTokens'
 import { ResourcePageShell } from '@/features/ai-config/components/ResourcePageShell'
 import { StatusBadge } from '@/features/ai-config/components/StatusBadge'
-import type { AiMcpAccessToken, AiProject, AiScenario, CreatedMcpAccessToken } from '@/features/ai-config/types'
+import type {
+  AiMcpAccessToken,
+  CreatedMcpAccessToken,
+  McpTokenCreateProjectOption,
+} from '@/features/ai-config/types'
 import { STATUS_ENABLE } from '@/features/ai-config/types'
 import { Button } from '@/shared/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/components/ui/table'
@@ -24,35 +30,31 @@ const emptyForm: McpTokenForm = {
  */
 export function McpTokensPage() {
   const [tokens, setTokens] = useState<AiMcpAccessToken[]>([])
-  const [projects, setProjects] = useState<AiProject[]>([])
-  const [scenarios, setScenarios] = useState<AiScenario[]>([])
-  const [scenarioIdsByProject, setScenarioIdsByProject] = useState<Record<number, number[]>>({})
+  const [createOptions, setCreateOptions] = useState<McpTokenCreateProjectOption[]>([])
   const [form, setForm] = useState<McpTokenForm>(emptyForm)
   const [created, setCreated] = useState<CreatedMcpAccessToken | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [error, setError] = useState('')
 
-  const projectMap = useMemo(() => new Map(projects.map((project) => [project.id, project])), [projects])
-  const scenarioMap = useMemo(() => new Map(scenarios.map((scenario) => [scenario.id, scenario])), [scenarios])
+  const projectMap = useMemo(
+    () => new Map(createOptions.map((project) => [project.id, project])),
+    [createOptions],
+  )
+  const scenarioMap = useMemo(
+    () => new Map(createOptions.flatMap((project) => project.scenarios).map((scenario) => [scenario.id, scenario])),
+    [createOptions],
+  )
 
+  /** 同步当前用户 Token 与无需 RBAC 的创建选项，禁止读取后台配置接口。 */
   const loadData = useCallback(async () => {
     setError('')
     try {
-      const [tokenList, projectPage, scenarioPage] = await Promise.all([
+      const [tokenList, options] = await Promise.all([
         listMcpTokens(),
-        pageProjects({ pageNo: 1, pageSize: 100 }),
-        pageScenarios({ pageNo: 1, pageSize: 100 }),
+        listMcpTokenCreateOptions(),
       ])
       setTokens(tokenList)
-      setProjects(projectPage.list)
-      setScenarios(scenarioPage.list)
-      const relationEntries = await Promise.all(
-        projectPage.list.map(async (project) => [
-          project.id,
-          (await listProjectScenarioRelations(project.id)).map((relation) => relation.scenarioId),
-        ] as const),
-      )
-      setScenarioIdsByProject(Object.fromEntries(relationEntries))
+      setCreateOptions(options)
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载 MCP Token 失败')
     }
@@ -62,12 +64,14 @@ export function McpTokensPage() {
     void loadData()
   }, [loadData])
 
+  /** 使用空表单打开创建流程，避免复用上一次选择。 */
   const openCreate = () => {
     setForm(emptyForm)
     setCreated(null)
     setDialogOpen(true)
   }
 
+  /** 关闭弹窗时清除一次性明文 Token 和未提交表单。 */
   const closeDialog = (open: boolean) => {
     setDialogOpen(open)
     if (!open) {
@@ -76,11 +80,13 @@ export function McpTokensPage() {
     }
   }
 
+  /** 禁用本人 Token 后重新读取服务端状态。 */
   const disableToken = async (token: AiMcpAccessToken) => {
     await disableMcpToken(token.id)
     await loadData()
   }
 
+  /** 删除本人 Token 后重新读取服务端状态。 */
   const removeToken = async (token: AiMcpAccessToken) => {
     await deleteMcpToken(token.id)
     await loadData()
@@ -165,9 +171,7 @@ export function McpTokensPage() {
         open={dialogOpen}
         form={form}
         created={created}
-        projects={projects}
-        scenarios={scenarios}
-        scenarioIdsByProject={scenarioIdsByProject}
+        projects={createOptions}
         onOpenChange={closeDialog}
         onFormChange={setForm}
         onCreated={setCreated}

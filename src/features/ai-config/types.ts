@@ -294,6 +294,30 @@ export type CreatedMcpAccessToken = AiMcpAccessToken & {
   plainToken: string
 }
 
+/** MCP Token 创建页可读取的安全场景选项。 */
+export type McpTokenCreateScenarioOption = {
+  /** 场景主键，创建 Token 时提交。 */
+  id: number
+  /** 场景稳定标识，仅用于界面辨识。 */
+  key: string
+  /** 场景名称。 */
+  name: string
+}
+
+/** MCP Token 创建页可读取的安全项目选项。 */
+export type McpTokenCreateProjectOption = {
+  /** 项目主键，创建 Token 时提交。 */
+  id: number
+  /** 项目稳定标识，仅用于界面辨识。 */
+  key: string
+  /** 项目名称。 */
+  name: string
+  /** 项目展示名称。 */
+  displayName?: string
+  /** 当前项目已绑定且启用的场景。 */
+  scenarios: McpTokenCreateScenarioOption[]
+}
+
 /**
  * 能力资源关系。
  */
