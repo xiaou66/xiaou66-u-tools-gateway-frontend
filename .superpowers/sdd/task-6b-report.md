@@ -172,3 +172,67 @@ git diff --check
 
 - 无阻断 concern。
 - 本测试按任务边界使用 jsdom、内存路由和协议桩，不替代真实后端联调或浏览器 E2E；它锁定的是前端认证栈与后端协议之间的可观察集成行为。
+
+## Important 审查修复
+
+### 修复范围
+
+- 扩展业务 401 集成用例：旧项目用户退出后，通过真实登录页建立只有能力读权限的新用户会话，再访问旧项目路径、展示真实 403，并通过返回按钮进入能力页。
+- 为 Fetch 协议桩增加非法 JSON Body 脱敏回归，确保 `JSON.parse` 异常不再把请求体带入测试失败信息。
+- 仅修改集成测试及其协议桩，没有修改生产源码。
+
+### 401 会话隔离请求序列
+
+```text
+GET  /admin/system/auth/me
+GET  /admin/ai/projects/page  -> HTTP 200 + code=401
+POST /admin/system/auth/login
+```
+
+- 第一次 `/me` 使用旧 Token，恢复只有项目读权限的旧用户，项目页经真实权限守卫后成为最近有权页面。
+- 项目业务请求返回 401 后，统一 HTTP 清除旧 Token，`AuthProvider` 清除身份、导航和最近有权页面并进入真实登录页。
+- 第二次登录请求由协议桩验证不含旧 Token；服务端响应使用不同用户、不同 Token，且只有 `ai:capability:read`。
+- 新用户先进入能力页，再通过轻量业务正文链接访问无权的旧项目路径。真实路由守卫展示 403，返回按钮进入能力页而不是旧项目页。
+- 协议桩仍按请求顺序、method 和 URL 精确匹配，未知或缺少请求均显式失败。
+
+### 非法 JSON RED
+
+先加入测试工具回归用例，使用短敏感哨兵作为非法 JSON Body；断言使用布尔结果，不在快照、日志或失败 diff 中输出哨兵值。
+
+命令：
+
+```bash
+pnpm test --run src/app/routes/auth-rbac.integration.test.tsx
+```
+
+结果：7 项中 6 通过、1 项按预期失败。401 扩展链在现有生产实现上首次直接通过；非法 JSON 用例失败，因为原 `readJson` 直接透传 `JSON.parse` 的异常，错误消息包含敏感哨兵。失败输出只显示布尔差异，没有显示哨兵值。
+
+### 非法 JSON GREEN
+
+- 新增 `parseJsonBody`，只接受字符串 Body；非字符串 Body 显式失败，不返回默认值或尝试降级解析。
+- 捕获 `JSON.parse` 异常并改为固定错误：`JSON 请求体解析失败：<method> <URL>`。
+- 错误不包含原始 Body、密码、Token、底层异常消息或其他请求内容。
+
+同一定向命令结果：1 个测试文件、7/7 通过。
+
+### 最新全量验证
+
+```bash
+perl -e 'alarm shift; exec @ARGV' 60 pnpm test --run
+pnpm lint
+pnpm build
+git diff --check
+```
+
+- Vitest：21 个测试文件、115/115 通过，60 秒硬超时未触发。
+- Oxlint：退出码 0；仍只有 `badge.tsx`、`button.tsx` 两条既有 Fast Refresh warning，没有新增 warning。
+- TypeScript 与 Vite build：退出码 0；单独运行构建，仅有既有 `>500 kB` chunk warning。
+- `git diff --check`：通过，无空白错误。
+
+### 最新自审
+
+- 集成测试 493 行，仍低于 1000 行；最长新增函数低于 50 行，所有函数低于 150 行。
+- 新增函数最多 3 个位置参数；登录协议步骤继续使用具名配置对象，避免增加参数顺序耦合。
+- `parseJsonBody` 使用显式失败和固定脱敏错误，没有 fallback、默认返回或静默容错。
+- 401 用例真实经过统一 HTTP、Token、`AuthProvider`、认证 API、真实登录页、守卫、403 页面和返回策略；只 mock 业务正文。
+- 测试记录仍只保存 method 与 URL；密码、Token、非法 Body 和敏感哨兵不进入记录、快照、日志或错误消息。

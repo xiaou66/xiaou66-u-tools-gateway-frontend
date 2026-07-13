@@ -14,9 +14,11 @@ import { getToken, setToken } from '@/shared/api/token'
 import { appRoutes } from './router'
 
 const SESSION_TOKEN = 'integration-session-token'
+const REAUTHENTICATED_TOKEN = 'reauthenticated-session-token'
 const LOGIN_PASSWORD = 'initial-password-123'
 const REPLACEMENT_PASSWORD = 'replacement-password-456'
 const JSON_CONTENT_TYPE = 'application/json'
+const SENSITIVE_INVALID_JSON = 'S3CR3T'
 
 /** 运行概览正文仅用于识别真实守卫选择的最终页面。 */
 vi.mock('@/pages/console/dashboard/DashboardPage', () => ({ DashboardPage: () => <h1>运行概览页面</h1> }))
@@ -28,8 +30,18 @@ vi.mock('@/pages/console/system-audit/SystemAuditPage', () => ({ SystemAuditPage
 vi.mock('@/pages/console/scenarios/ScenariosPage', () => ({ ScenariosPage: () => <h1>场景页面</h1> }))
 /** 技能正文仅用于隔离页面自身数据请求。 */
 vi.mock('@/pages/console/skills/SkillsPage', () => ({ SkillsPage: () => <h1>技能页面</h1> }))
-/** 能力正文用于识别权限刷新后的新落点。 */
-vi.mock('@/pages/console/capabilities/CapabilitiesPage', () => ({ CapabilitiesPage: () => <h1>能力页面</h1> }))
+/** 能力正文用于识别权限刷新后的新落点，并允许重新访问旧项目路径。 */
+vi.mock('@/pages/console/capabilities/CapabilitiesPage', async () => {
+  const { Link } = await import('react-router')
+  return {
+    CapabilitiesPage: () => (
+      <section>
+        <h1>能力页面</h1>
+        <Link to="/console/projects">访问旧项目路径</Link>
+      </section>
+    ),
+  }
+})
 /** MCP Server 正文仅用于隔离页面自身数据请求。 */
 vi.mock('@/pages/console/mcp/McpServersPage', () => ({ McpServersPage: () => <h1>MCP Server 页面</h1> }))
 /** 上下文调试正文仅用于隔离页面自身数据请求。 */
@@ -85,6 +97,16 @@ type ProtocolStep = {
   respond: (request: ProtocolRequest) => Response
 }
 
+/** 登录协议步骤的具名配置，支持同一用例建立不同用户的新会话。 */
+type LoginStepOptions = {
+  /** 服务端返回的新身份。 */
+  responseIdentity: AuthIdentity
+  /** 登录用户名。 */
+  username?: string
+  /** 登录密码。 */
+  password?: string
+}
+
 /** 受保护响应步骤的具名配置，避免认证协议参数依赖位置记忆。 */
 type ProtectedStepOptions = {
   /** 预期 HTTP 方法。 */
@@ -132,17 +154,38 @@ function commonResult(code: number, data: unknown, msg = ''): Response {
   })
 }
 
+/**
+ * 解析协议请求中的 JSON Body。
+ *
+ * 解析失败只能暴露请求定位信息；原始 Body 可能包含认证数据，不能沿用
+ * `JSON.parse` 的错误消息。非字符串 Body 也显式失败，不做默认或降级解析。
+ */
+function parseJsonBody(body: BodyInit | null | undefined, request: RequestRecord): unknown {
+  if (typeof body !== 'string') {
+    throw new Error(`JSON 请求体不可读取：${request.method} ${request.url}`)
+  }
+
+  try {
+    return JSON.parse(body)
+  } catch {
+    throw new Error(`JSON 请求体解析失败：${request.method} ${request.url}`)
+  }
+}
+
 /** 将 Fetch 入参转换为不泄露认证数据的请求视图。 */
 function toProtocolRequest(input: RequestInfo | URL, init?: RequestInit): ProtocolRequest {
   const request = input instanceof Request ? input : null
   const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
   const parsedUrl = new URL(rawUrl, 'http://integration.local')
   const body = init?.body
-  return {
+  const record = {
     method: (init?.method ?? request?.method ?? 'GET').toUpperCase(),
     url: `${parsedUrl.pathname}${parsedUrl.search}`,
+  }
+  return {
+    ...record,
     headers: new Headers(init?.headers ?? request?.headers),
-    readJson: () => typeof body === 'string' ? JSON.parse(body) : null,
+    readJson: () => parseJsonBody(body, record),
   }
 }
 
@@ -209,13 +252,13 @@ function requireJsonBody(request: ProtocolRequest, expected: Record<string, stri
 }
 
 /** 声明登录步骤，并在响应前验证匿名 Header 和真实请求体。 */
-function loginStep(responseIdentity: AuthIdentity): ProtocolStep {
+function loginStep({ responseIdentity, username = 'operator', password = LOGIN_PASSWORD }: LoginStepOptions): ProtocolStep {
   return {
     method: 'POST',
     url: '/admin/system/auth/login',
     respond: (request) => {
       requireAnonymousRequest(request)
-      requireJsonBody(request, { username: 'operator', password: LOGIN_PASSWORD })
+      requireJsonBody(request, { username, password })
       return commonResult(0, responseIdentity)
     },
   }
@@ -279,15 +322,33 @@ describe('认证与 RBAC 集成主链', () => {
     }
   })
 
+  /** 非法 JSON 只能报告请求定位信息，不能把原始 Body 带入失败输出。 */
+  it('协议桩隐藏非法 JSON 请求体', () => {
+    const request = toProtocolRequest('/admin/system/auth/login', {
+      method: 'POST',
+      body: SENSITIVE_INVALID_JSON,
+    })
+    let errorMessage = ''
+
+    try {
+      request.readJson()
+    } catch (error) {
+      errorMessage = error instanceof Error ? error.message : ''
+    }
+
+    expect(errorMessage.includes(SENSITIVE_INVALID_JSON)).toBe(false)
+    expect(errorMessage === 'JSON 请求体解析失败：POST /admin/system/auth/login').toBe(true)
+  })
+
   /** 匿名深链必须经登录、强制改密和 me 刷新后按最新权限选择默认页。 */
   it('完成匿名登录与首次改密，并按服务端最新权限进入第一个可访问页面', async () => {
     const user = userEvent.setup()
     const protocol = installFetchProtocol([
-      loginStep(identity({
+      loginStep({ responseIdentity: identity({
         token: SESSION_TOKEN,
         permissions: ['ai:dashboard:read'],
         mustChangePassword: true,
-      })),
+      }) }),
       changePasswordStep(),
       protectedStep({ method: 'GET', url: '/admin/system/auth/me', code: 0, data: identity({
         permissions: ['ai:scenario:read', 'ai:project:read'],
@@ -319,7 +380,7 @@ describe('认证与 RBAC 集成主链', () => {
   it('无角色用户登录后进入 MCP Token 自助页面', async () => {
     const user = userEvent.setup()
     installFetchProtocol([
-      loginStep(identity({ token: SESSION_TOKEN, roles: [], permissions: [] })),
+      loginStep({ responseIdentity: identity({ token: SESSION_TOKEN, roles: [], permissions: [] }) }),
     ])
     renderApplication('/console/projects')
 
@@ -391,13 +452,22 @@ describe('认证与 RBAC 集成主链', () => {
     expect(screen.getByRole('link', { name: '运行概览' })).toBeInTheDocument()
   })
 
-  /** 业务 401 必须清除当前 Token、身份、导航和最近有权页面。 */
-  it('业务 401 后清理会话并进入真实登录页', async () => {
+  /** 业务 401 后的新用户不能继承旧用户最近有权页面。 */
+  it('业务 401 清理会话并让重新登录用户按自身权限处理旧路径', async () => {
     const user = userEvent.setup()
     restoreSession()
     installFetchProtocol([
       protectedStep({ method: 'GET', url: '/admin/system/auth/me', code: 0, data: identity({ permissions: ['ai:project:read'] }) }),
       protectedStep({ method: 'GET', url: '/admin/ai/projects/page', code: 401, data: null, msg: '登录状态已失效' }),
+      loginStep({
+        username: 'capability-operator',
+        responseIdentity: identity({
+          token: REAUTHENTICATED_TOKEN,
+          user: { id: 8, username: 'capability-operator', displayName: '能力操作员' },
+          roles: ['capability_viewer'],
+          permissions: ['ai:capability:read'],
+        }),
+      }),
     ])
     renderApplication('/console/projects')
 
@@ -408,5 +478,16 @@ describe('认证与 RBAC 集成主链', () => {
     expect(await screen.findByRole('heading', { name: '登录后台' })).toBeInTheDocument()
     await waitFor(() => expect(getToken() === null).toBe(true))
     expect(screen.queryByRole('navigation', { name: '控制台导航' })).not.toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('用户名'), 'capability-operator')
+    await user.type(screen.getByLabelText('密码'), LOGIN_PASSWORD)
+    await user.click(screen.getByRole('button', { name: '登录' }))
+    expect(await screen.findByRole('heading', { name: '能力页面' })).toBeInTheDocument()
+    expect(getToken() === REAUTHENTICATED_TOKEN).toBe(true)
+
+    await user.click(screen.getByRole('link', { name: '访问旧项目路径' }))
+    expect(await screen.findByRole('heading', { name: '无权访问' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '返回可访问页面' }))
+    expect(await screen.findByRole('heading', { name: '能力页面' })).toBeInTheDocument()
   })
 })
