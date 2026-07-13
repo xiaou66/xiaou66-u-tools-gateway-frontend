@@ -57,6 +57,20 @@ describe('ConsoleLayout 权限导航', () => {
     expect(screen.getByRole('link', { name: '项目' })).toHaveAttribute('aria-current', 'page')
   })
 
+  /** 分组按钮为 shadcn 图标声明位置，并提供展开旋转所需的 group 宿主。 */
+  it('声明分组图标位置和展开旋转宿主', () => {
+    permissions = ['ai:project:read']
+    renderLayout('/console/projects')
+
+    const trigger = screen.getByRole('button', { name: 'AI 配置' })
+    const icons = trigger.querySelectorAll('[data-icon]')
+    expect(trigger).toHaveClass('group')
+    expect(icons).toHaveLength(2)
+    expect(icons[0]).toHaveAttribute('data-icon', 'inline-start')
+    expect(icons[1]).toHaveAttribute('data-icon', 'inline-end')
+    expect(icons[1]).toHaveClass('group-aria-expanded:rotate-180')
+  })
+
   /** 全权限身份看到的菜单必须与登录默认落点采用同一固定业务顺序。 */
   it('按运行、AI 配置和访问管理顺序展示完整菜单', () => {
     permissions = ['*']

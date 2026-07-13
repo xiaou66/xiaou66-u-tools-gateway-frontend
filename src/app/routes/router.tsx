@@ -4,8 +4,9 @@
  * 路由配置集中声明认证、强制改密和页面权限边界；实际状态机位于同层守卫，
  * 页面组件不再自行读取 Token 或复制权限判断。
  */
+import type { ReactNode } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router'
-import { PERMISSIONS } from '@/features/auth/permissions'
+import { CONSOLE_PAGES, type ConsolePageKey } from '@/features/auth/permissions'
 import { ConsoleLayout } from '@/pages/console/ConsoleLayout'
 import { AuditLogsPage } from '@/pages/console/audit/AuditLogsPage'
 import { CapabilitiesPage } from '@/pages/console/capabilities/CapabilitiesPage'
@@ -32,6 +33,29 @@ import {
   PermissionRoute,
 } from './guards'
 
+/** 为共享页面描述符附加路由层页面元素，权限和路径仍由描述符提供。 */
+const CONSOLE_PAGE_ELEMENTS: Record<ConsolePageKey, ReactNode> = {
+  dashboard: <DashboardPage />,
+  'audit-logs': <AuditLogsPage />,
+  'system-audit': <SystemAuditPage />,
+  projects: <ProjectsPage />,
+  scenarios: <ScenariosPage />,
+  skills: <SkillsPage />,
+  capabilities: <CapabilitiesPage />,
+  'mcp-servers': <McpServersPage />,
+  prepare: <PrepareContextPage />,
+  users: <UsersPage />,
+  roles: <RolesPage />,
+  permissions: <PermissionsPage />,
+  'mcp-tokens': <McpTokensPage />,
+}
+
+/** 从页面事实源生成控制台权限子路由。 */
+const consolePageRoutes: RouteObject[] = CONSOLE_PAGES.map((page) => ({
+  path: page.segment,
+  element: <PermissionRoute permission={page.permission}>{CONSOLE_PAGE_ELEMENTS[page.key]}</PermissionRoute>,
+}))
+
 /** 应用路由声明，同时供浏览器路由与内存路由测试复用。 */
 export const appRoutes: RouteObject[] = [
   { path: '/', element: <DefaultAuthenticatedRoute /> },
@@ -45,19 +69,7 @@ export const appRoutes: RouteObject[] = [
     element: <ConsoleRoute><ConsoleLayout /></ConsoleRoute>,
     children: [
       { index: true, element: <DefaultAuthenticatedRoute /> },
-      { path: 'dashboard', element: <PermissionRoute permission={PERMISSIONS.AI_DASHBOARD_READ}><DashboardPage /></PermissionRoute> },
-      { path: 'audit-logs', element: <PermissionRoute permission={PERMISSIONS.AI_AUDIT_READ}><AuditLogsPage /></PermissionRoute> },
-      { path: 'system-audit', element: <PermissionRoute permission={PERMISSIONS.SYSTEM_AUDIT_READ}><SystemAuditPage /></PermissionRoute> },
-      { path: 'projects', element: <PermissionRoute permission={PERMISSIONS.AI_PROJECT_READ}><ProjectsPage /></PermissionRoute> },
-      { path: 'scenarios', element: <PermissionRoute permission={PERMISSIONS.AI_SCENARIO_READ}><ScenariosPage /></PermissionRoute> },
-      { path: 'skills', element: <PermissionRoute permission={PERMISSIONS.AI_SKILL_READ}><SkillsPage /></PermissionRoute> },
-      { path: 'capabilities', element: <PermissionRoute permission={PERMISSIONS.AI_CAPABILITY_READ}><CapabilitiesPage /></PermissionRoute> },
-      { path: 'mcp-servers', element: <PermissionRoute permission={PERMISSIONS.AI_MCP_SERVER_READ}><McpServersPage /></PermissionRoute> },
-      { path: 'prepare', element: <PermissionRoute permission={PERMISSIONS.AI_CONTEXT_PREPARE}><PrepareContextPage /></PermissionRoute> },
-      { path: 'users', element: <PermissionRoute permission={PERMISSIONS.SYSTEM_USER_READ}><UsersPage /></PermissionRoute> },
-      { path: 'roles', element: <PermissionRoute permission={PERMISSIONS.SYSTEM_ROLE_READ}><RolesPage /></PermissionRoute> },
-      { path: 'permissions', element: <PermissionRoute permission={PERMISSIONS.SYSTEM_PERMISSION_READ}><PermissionsPage /></PermissionRoute> },
-      { path: 'mcp-tokens', element: <PermissionRoute permission={null}><McpTokensPage /></PermissionRoute> },
+      ...consolePageRoutes,
     ],
   },
   { path: '*', element: <ForcePasswordRoute><NotFoundPage /></ForcePasswordRoute> },

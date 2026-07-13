@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event'
 import { Link, Outlet, RouterProvider, createMemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthContextValue } from '@/features/auth/types'
+import * as permissionDeclarations from '@/features/auth/permissions'
 import { useAuth } from '@/features/auth/useAuth'
 import { appRoutes } from './router'
 
@@ -80,6 +81,18 @@ describe('认证与权限路由', () => {
       ...authState,
       lastAccessiblePath: rememberedPath,
     }))
+  })
+
+  /** 控制台子路由顺序和 segment 必须与共享页面描述符一致。 */
+  it('由共享页面描述符声明控制台子路由', () => {
+    const declarations = permissionDeclarations as typeof permissionDeclarations & {
+      CONSOLE_PAGES?: Array<{ segment: string }>
+    }
+    const consoleRoute = appRoutes.find((route) => route.path === '/console')
+    const childSegments = consoleRoute?.children?.filter((route) => route.path).map((route) => route.path)
+
+    expect(declarations.CONSOLE_PAGES).toBeDefined()
+    expect(childSegments).toEqual(declarations.CONSOLE_PAGES?.map((page) => page.segment))
   })
 
   /** 未认证用户不能通过深链进入控制台。 */

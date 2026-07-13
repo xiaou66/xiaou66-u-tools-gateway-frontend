@@ -110,3 +110,41 @@ git diff --check
 - 范围：未修改后端，未增加租户、组织、部门、权限缓存、fallback 或旧接口兼容路径。
 - Skill 草稿发布：基线页面没有草稿编辑器或发布按钮，本任务未新增不可执行控件；`ai:skill:publish` 仍保持独立权限码，后续新增真实发布入口时必须单独使用。
 - 已修复自审问题：拆分原本超过 150 行的 `SkillsPage` 和 `McpServersPage`；修复拆分后缓存 diff 的显式可空类型。
+
+## Approved 后 Minor 收口
+
+### 实现
+
+- 在 `permissions.ts` 新增不含 React 或 Lucide 依赖的 `CONSOLE_PAGES` 轻量页面描述符，统一声明 `key`、`segment`、`path` 与 `permission`。
+- `path` 由 `/console` 与 `segment` 生成，`ACCESSIBLE_ROUTES` 从描述符投影，避免分别维护同一数据。
+- `ConsoleLayout` 只按页面 key 附加分组、中文标签和 Lucide 图标；权限过滤与链接地址读取共享描述符。
+- `router.tsx` 只按页面 key 附加页面元素；子路由 segment、顺序和 `PermissionRoute` 权限读取共享描述符。
+- Collapsible 分组按钮补充 `group` 宿主；分组图标使用 `data-icon="inline-start"`，ChevronDown 使用 `data-icon="inline-end"`，展开旋转选择器可正确匹配。
+
+### RED
+
+命令：
+
+```bash
+pnpm test --run src/pages/console/ConsoleLayout.test.tsx src/features/auth/permissions.test.ts src/app/routes/router.test.tsx
+```
+
+结果：3 个文件共 22 项，19 通过、3 项按预期失败。
+
+- 权限声明缺少共享 `CONSOLE_PAGES` 描述符。
+- router 没有共享描述符可用于校验子路由 segment。
+- 分组触发按钮缺少 `group` 宿主和两个 `data-icon` 属性。
+
+### GREEN 与全量验证
+
+- 定向测试：3 个文件，22/22 通过。
+- `pnpm test --run`：20 个文件，108/108 通过。
+- `pnpm lint`：退出码 0；仍仅 `button.tsx`、`badge.tsx` 两条基线已有 Fast Refresh warning。
+- `pnpm build`：退出码 0；仍仅基线已有的 `>500 kB` chunk warning。
+- `git diff --check`：通过。
+
+### Minor 自审
+
+- 共享描述符只统一页面路由与读权限数据，没有引入路由框架、页面组件或图标依赖。
+- 导航标签和图标仍留在 `ConsoleLayout`，router 页面元素仍留在 `router.tsx`，没有形成跨层大抽象。
+- 新增函数和修改函数均低于 150 行；修改文件均低于 1000 行。

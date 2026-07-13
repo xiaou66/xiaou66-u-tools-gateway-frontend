@@ -30,21 +30,19 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useAuth } from '@/features/auth/useAuth'
-import { PERMISSIONS, type PermissionCode } from '@/features/auth/permissions'
+import { CONSOLE_PAGE_BY_KEY, type ConsolePageDescriptor } from '@/features/auth/permissions'
 import { Button } from '@/shared/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/shared/components/ui/collapsible'
 import { cn } from '@/shared/lib/utils'
 
 /** 单个控制台导航入口。 */
 type NavigationItem = {
-  /** 页面绝对路径。 */
-  to: string
+  /** 共享页面路径与权限描述。 */
+  page: ConsolePageDescriptor
   /** 面向用户的入口名称。 */
   label: string
   /** 与页面语义一致的 Lucide 图标。 */
   icon: LucideIcon
-  /** 页面读权限；null 表示完成改密的登录用户均可访问。 */
-  permission: PermissionCode | null
 }
 
 /** 可折叠导航分组。 */
@@ -63,31 +61,31 @@ const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
     label: '运行',
     icon: Activity,
     items: [
-      { to: '/console/dashboard', label: '运行概览', icon: LayoutDashboard, permission: PERMISSIONS.AI_DASHBOARD_READ },
-      { to: '/console/audit-logs', label: 'MCP 审计', icon: ChartNoAxesCombined, permission: PERMISSIONS.AI_AUDIT_READ },
-      { to: '/console/system-audit', label: '系统审计', icon: FileClock, permission: PERMISSIONS.SYSTEM_AUDIT_READ },
+      { page: CONSOLE_PAGE_BY_KEY.dashboard, label: '运行概览', icon: LayoutDashboard },
+      { page: CONSOLE_PAGE_BY_KEY['audit-logs'], label: 'MCP 审计', icon: ChartNoAxesCombined },
+      { page: CONSOLE_PAGE_BY_KEY['system-audit'], label: '系统审计', icon: FileClock },
     ],
   },
   {
     label: 'AI 配置',
     icon: SlidersHorizontal,
     items: [
-      { to: '/console/projects', label: '项目', icon: FolderKanban, permission: PERMISSIONS.AI_PROJECT_READ },
-      { to: '/console/scenarios', label: '场景', icon: Route, permission: PERMISSIONS.AI_SCENARIO_READ },
-      { to: '/console/skills', label: '技能', icon: BrainCircuit, permission: PERMISSIONS.AI_SKILL_READ },
-      { to: '/console/capabilities', label: '能力', icon: Boxes, permission: PERMISSIONS.AI_CAPABILITY_READ },
-      { to: '/console/mcp-servers', label: 'MCP Server', icon: ServerCog, permission: PERMISSIONS.AI_MCP_SERVER_READ },
-      { to: '/console/prepare', label: '上下文调试', icon: ClipboardList, permission: PERMISSIONS.AI_CONTEXT_PREPARE },
+      { page: CONSOLE_PAGE_BY_KEY.projects, label: '项目', icon: FolderKanban },
+      { page: CONSOLE_PAGE_BY_KEY.scenarios, label: '场景', icon: Route },
+      { page: CONSOLE_PAGE_BY_KEY.skills, label: '技能', icon: BrainCircuit },
+      { page: CONSOLE_PAGE_BY_KEY.capabilities, label: '能力', icon: Boxes },
+      { page: CONSOLE_PAGE_BY_KEY['mcp-servers'], label: 'MCP Server', icon: ServerCog },
+      { page: CONSOLE_PAGE_BY_KEY.prepare, label: '上下文调试', icon: ClipboardList },
     ],
   },
   {
     label: '访问管理',
     icon: ShieldCheck,
     items: [
-      { to: '/console/users', label: '用户', icon: UserRound, permission: PERMISSIONS.SYSTEM_USER_READ },
-      { to: '/console/roles', label: '角色', icon: UsersRound, permission: PERMISSIONS.SYSTEM_ROLE_READ },
-      { to: '/console/permissions', label: '权限目录', icon: ListTree, permission: PERMISSIONS.SYSTEM_PERMISSION_READ },
-      { to: '/console/mcp-tokens', label: 'MCP Token', icon: KeyRound, permission: null },
+      { page: CONSOLE_PAGE_BY_KEY.users, label: '用户', icon: UserRound },
+      { page: CONSOLE_PAGE_BY_KEY.roles, label: '角色', icon: UsersRound },
+      { page: CONSOLE_PAGE_BY_KEY.permissions, label: '权限目录', icon: ListTree },
+      { page: CONSOLE_PAGE_BY_KEY['mcp-tokens'], label: 'MCP Token', icon: KeyRound },
     ],
   },
 ]
@@ -99,7 +97,7 @@ export function ConsoleLayout() {
   const navigate = useNavigate()
   const { hasPermission, logout } = useAuth()
   const groups = NAVIGATION_GROUPS
-    .map((group) => ({ ...group, items: group.items.filter((item) => item.permission === null || hasPermission(item.permission)) }))
+    .map((group) => ({ ...group, items: group.items.filter((item) => item.page.permission === null || hasPermission(item.page.permission)) }))
     .filter((group) => group.items.length > 0)
 
   /** 注销成功后替换历史记录，失败时保留当前控制台。 */
@@ -173,7 +171,7 @@ function NavigationGroupSection({
   currentPath: string
 }) {
   const [open, setOpen] = useState(true)
-  const active = group.items.some((item) => item.to === currentPath)
+  const active = group.items.some((item) => item.page.path === currentPath)
   const GroupIcon = group.icon
 
   return (
@@ -181,19 +179,19 @@ function NavigationGroupSection({
       <CollapsibleTrigger asChild>
         <Button
           variant="ghost"
-          className={cn('w-full justify-between', collapsed && 'justify-center px-0')}
+          className={cn('group w-full justify-between', collapsed && 'justify-center px-0')}
           aria-label={group.label}
         >
           <span className="flex min-w-0 items-center gap-2">
-            <GroupIcon />
+            <GroupIcon data-icon="inline-start" />
             {!collapsed && <span>{group.label}</span>}
           </span>
-          {!collapsed && <ChevronDown className="transition-transform group-aria-expanded:rotate-180" />}
+          {!collapsed && <ChevronDown data-icon="inline-end" className="transition-transform group-aria-expanded:rotate-180" />}
         </Button>
       </CollapsibleTrigger>
       <CollapsibleContent className="flex flex-col gap-1 pt-1">
         {group.items.map((item) => (
-          <NavigationLink key={item.to} item={item} collapsed={collapsed} active={item.to === currentPath} />
+          <NavigationLink key={item.page.path} item={item} collapsed={collapsed} active={item.page.path === currentPath} />
         ))}
       </CollapsibleContent>
     </Collapsible>
@@ -205,7 +203,7 @@ function NavigationLink({ item, collapsed, active }: { item: NavigationItem; col
   const Icon = item.icon
   return (
     <Link
-      to={item.to}
+      to={item.page.path}
       aria-label={item.label}
       aria-current={active ? 'page' : undefined}
       className={cn(

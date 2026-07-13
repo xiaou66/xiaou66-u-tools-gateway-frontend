@@ -106,30 +106,53 @@ export const PERMISSIONS = {
 /** 前端已知的稳定权限码。 */
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]
 
-/** 可参与登录默认落点和权限路由判定的页面。 */
-export type AccessibleRoute = {
+/** 控制台页面的路由和权限描述，不包含任何展示层依赖。 */
+export type ConsolePageDescriptor<Key extends string = string> = {
+  /** 页面稳定标识，供导航和路由附加各自展示实现。 */
+  key: Key
+  /** 控制台父路由下的相对路径。 */
+  segment: string
   /** 页面绝对路径。 */
   path: string
   /** 访问所需权限；null 表示所有已完成改密的登录用户可访问。 */
   permission: PermissionCode | null
 }
 
-/** 当前已实现页面的 PRD 导航顺序，供登录落点与权限守卫共同使用。 */
-export const ACCESSIBLE_ROUTES: readonly AccessibleRoute[] = [
-  { path: '/console/dashboard', permission: PERMISSIONS.AI_DASHBOARD_READ },
-  { path: '/console/audit-logs', permission: PERMISSIONS.AI_AUDIT_READ },
-  { path: '/console/system-audit', permission: PERMISSIONS.SYSTEM_AUDIT_READ },
-  { path: '/console/projects', permission: PERMISSIONS.AI_PROJECT_READ },
-  { path: '/console/scenarios', permission: PERMISSIONS.AI_SCENARIO_READ },
-  { path: '/console/skills', permission: PERMISSIONS.AI_SKILL_READ },
-  { path: '/console/capabilities', permission: PERMISSIONS.AI_CAPABILITY_READ },
-  { path: '/console/mcp-servers', permission: PERMISSIONS.AI_MCP_SERVER_READ },
-  { path: '/console/prepare', permission: PERMISSIONS.AI_CONTEXT_PREPARE },
-  { path: '/console/users', permission: PERMISSIONS.SYSTEM_USER_READ },
-  { path: '/console/roles', permission: PERMISSIONS.SYSTEM_ROLE_READ },
-  { path: '/console/permissions', permission: PERMISSIONS.SYSTEM_PERMISSION_READ },
-  { path: '/console/mcp-tokens', permission: null },
+/** 用相对路径生成完整页面描述，避免 path 与 segment 分别维护。 */
+function defineConsolePage<const Key extends string>(key: Key, permission: PermissionCode | null): ConsolePageDescriptor<Key> {
+  return { key, segment: key, path: `/console/${key}`, permission }
+}
+
+/** 当前已实现页面的 PRD 顺序，是导航、路由和登录落点的页面事实源。 */
+export const CONSOLE_PAGES = [
+  defineConsolePage('dashboard', PERMISSIONS.AI_DASHBOARD_READ),
+  defineConsolePage('audit-logs', PERMISSIONS.AI_AUDIT_READ),
+  defineConsolePage('system-audit', PERMISSIONS.SYSTEM_AUDIT_READ),
+  defineConsolePage('projects', PERMISSIONS.AI_PROJECT_READ),
+  defineConsolePage('scenarios', PERMISSIONS.AI_SCENARIO_READ),
+  defineConsolePage('skills', PERMISSIONS.AI_SKILL_READ),
+  defineConsolePage('capabilities', PERMISSIONS.AI_CAPABILITY_READ),
+  defineConsolePage('mcp-servers', PERMISSIONS.AI_MCP_SERVER_READ),
+  defineConsolePage('prepare', PERMISSIONS.AI_CONTEXT_PREPARE),
+  defineConsolePage('users', PERMISSIONS.SYSTEM_USER_READ),
+  defineConsolePage('roles', PERMISSIONS.SYSTEM_ROLE_READ),
+  defineConsolePage('permissions', PERMISSIONS.SYSTEM_PERMISSION_READ),
+  defineConsolePage('mcp-tokens', null),
 ]
+
+/** 控制台页面稳定标识。 */
+export type ConsolePageKey = (typeof CONSOLE_PAGES)[number]['key']
+
+/** 按稳定标识读取页面描述，供展示层附加标签和图标。 */
+export const CONSOLE_PAGE_BY_KEY = Object.fromEntries(
+  CONSOLE_PAGES.map((page) => [page.key, page]),
+) as Record<ConsolePageKey, (typeof CONSOLE_PAGES)[number]>
+
+/** 可参与登录默认落点和权限路由判定的页面。 */
+export type AccessibleRoute = Pick<ConsolePageDescriptor, 'path' | 'permission'>
+
+/** 登录默认落点使用共享页面描述符的稳定顺序。 */
+export const ACCESSIBLE_ROUTES: readonly AccessibleRoute[] = CONSOLE_PAGES.map(({ path, permission }) => ({ path, permission }))
 
 /** 判断权限集合是否包含指定权限，并识别后端超级管理员的 `*` 语义。 */
 export function hasPermissionCode(permissions: readonly string[], code: string): boolean {

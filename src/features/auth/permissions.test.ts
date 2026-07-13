@@ -5,6 +5,7 @@
  * 登录默认页与路由守卫采用不同规则。
  */
 import { describe, expect, it } from 'vitest'
+import * as permissionDeclarations from './permissions'
 import { ACCESSIBLE_ROUTES, firstAccessiblePath, hasPermissionCode } from './permissions'
 
 describe('权限页面声明', () => {
@@ -41,5 +42,17 @@ describe('权限页面声明', () => {
       { path: '/console/permissions', permission: 'system:permission:read' },
       { path: '/console/mcp-tokens', permission: null },
     ])
+  })
+
+  /** 页面路径、相对 segment 和权限必须由轻量共享描述符统一声明。 */
+  it('公开控制台页面共享描述符', () => {
+    const declarations = permissionDeclarations as typeof permissionDeclarations & {
+      CONSOLE_PAGES?: Array<{ key: string; path: string; segment: string; permission: string | null }>
+    }
+
+    expect(declarations.CONSOLE_PAGES).toBeDefined()
+    expect(declarations.CONSOLE_PAGES?.map(({ path, segment, permission }) => ({ path, segment, permission }))).toEqual(
+      ACCESSIBLE_ROUTES.map(({ path, permission }) => ({ path, segment: path.replace('/console/', ''), permission })),
+    )
   })
 })
