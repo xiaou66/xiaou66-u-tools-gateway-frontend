@@ -13,6 +13,20 @@ import { Skeleton } from '@/shared/components/ui/skeleton'
 /** 摘要展示边界禁止出现的凭据字段，比较时忽略大小写。 */
 const SENSITIVE_KEYS = new Set(['password', 'currentpassword', 'newpassword', 'temporarypassword', 'token', 'tokenhash', 'secret', 'credential', 'credentials'])
 
+/** 后端目标类型的中文调查文案，稳定值仍保留用于排查。 */
+const TARGET_TYPE_LABELS: Record<string, string> = {
+  USER: '用户',
+  ROLE: '角色',
+  SYSTEM_AUDIT: '系统审计',
+  PROJECT: '项目',
+  SCENARIO: '场景',
+  CAPABILITY: '能力',
+  SKILL: '技能',
+  MCP_SERVER: 'MCP Server',
+  MCP_TOKEN: 'MCP Token',
+  SESSION: '控制台会话',
+}
+
 /** 审计详情抽屉属性。 */
 export type SystemAuditDetailDrawerProps = { /** 是否打开。 */ open: boolean; /** 当前详情。 */ log: SystemAuditLog | null; /** 详情错误。 */ error: string; /** 关闭抽屉。 */ onOpenChange: (open: boolean) => void }
 
@@ -31,8 +45,16 @@ type AuditDetailProps = { /** 当前审计记录。 */ log: SystemAuditLog }
 /** 展示单条审计的调查字段。 */
 function AuditDetail({ log }: AuditDetailProps) {
   return (
-    <><dl className="grid grid-cols-[7rem_1fr] gap-x-4 gap-y-3 text-sm"><dt className="text-muted-foreground">事件类型</dt><dd>{log.eventType}</dd><dt className="text-muted-foreground">操作者</dt><dd>{log.operatorDisplaySnapshot || '匿名'}{log.operatorUserId ? ` #${log.operatorUserId}` : ''}</dd><dt className="text-muted-foreground">目标</dt><dd>{log.targetDisplaySnapshot || '-'}{log.targetId ? ` #${log.targetId}` : ''}</dd><dt className="text-muted-foreground">目标类型</dt><dd>{log.targetType || '-'}</dd><dt className="text-muted-foreground">来源 IP</dt><dd>{log.sourceIp || '-'}</dd><dt className="text-muted-foreground">结果</dt><dd><Badge variant={log.resultStatus === 'SUCCESS' ? 'default' : 'destructive'}>{log.resultStatus === 'SUCCESS' ? '成功' : '失败'}</Badge></dd><dt className="text-muted-foreground">发生时间</dt><dd>{log.occurredAt}</dd></dl><section><h3 className="text-sm font-medium">安全变更摘要</h3><pre className="mt-2 overflow-x-auto rounded-lg border bg-muted/40 p-3 text-xs whitespace-pre-wrap">{formatSafeSummary(log.changeSummary)}</pre></section>{log.errorSummary && <section><h3 className="text-sm font-medium">失败分类</h3><p className="mt-2 text-sm text-muted-foreground">{log.errorSummary}</p></section>}</>
+    <><dl className="grid grid-cols-[7rem_1fr] gap-x-4 gap-y-3 text-sm"><dt className="text-muted-foreground">事件类型</dt><dd>{log.eventType}</dd><dt className="text-muted-foreground">操作者</dt><dd>{log.operatorDisplaySnapshot || '匿名'}{log.operatorUserId ? ` #${log.operatorUserId}` : ''}</dd><dt className="text-muted-foreground">目标</dt><dd>{log.targetDisplaySnapshot || '-'}{log.targetId ? ` #${log.targetId}` : ''}</dd><dt className="text-muted-foreground">目标类型</dt><dd>{formatTargetType(log.targetType)}</dd><dt className="text-muted-foreground">来源 IP</dt><dd>{log.sourceIp || '-'}</dd><dt className="text-muted-foreground">结果</dt><dd><Badge variant={log.resultStatus === 'SUCCESS' ? 'default' : 'destructive'}>{log.resultStatus === 'SUCCESS' ? '成功' : '失败'}</Badge></dd><dt className="text-muted-foreground">发生时间</dt><dd>{log.occurredAt}</dd></dl><section><h3 className="text-sm font-medium">安全变更摘要</h3><pre className="mt-2 overflow-x-auto rounded-lg border bg-muted/40 p-3 text-xs whitespace-pre-wrap">{formatSafeSummary(log.changeSummary)}</pre></section>{log.errorSummary && <section><h3 className="text-sm font-medium">失败分类</h3><p className="mt-2 text-sm text-muted-foreground">{log.errorSummary}</p></section>}</>
   )
+}
+
+/** 将已登记目标类型渲染为中文主文案和英文辅助值。 */
+function formatTargetType(targetType: string | null) {
+  if (!targetType) return '-'
+  const label = TARGET_TYPE_LABELS[targetType]
+  if (!label) throw new Error(`未登记的审计目标类型: ${targetType}`)
+  return <>{label} <code className="text-xs text-muted-foreground">{targetType}</code></>
 }
 
 /** 解析并格式化不包含凭据字段的变更摘要。 */

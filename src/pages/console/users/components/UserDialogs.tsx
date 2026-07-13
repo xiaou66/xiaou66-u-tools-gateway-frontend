@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react'
 import { Copy } from 'lucide-react'
 import type { SystemRole, SystemUser, SystemUserCreateRequest, SystemUserRolesRequest } from '@/features/system-access/types'
+import { Alert, AlertDescription } from '@/shared/components/ui/alert'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -36,13 +37,15 @@ export type CreateUserDialogProps = {
   onOpenChange: (open: boolean) => void
   /** 提交完整创建请求。 */
   onSubmit: (request: SystemUserCreateRequest) => Promise<void>
+  /** 当前创建失败消息。 */
+  error: string
 }
 
 /** 用户创建表单的初始状态。 */
 const EMPTY_CREATE_FORM: SystemUserCreateRequest = { username: '', displayName: '', enabled: true, roleIds: [] }
 
 /** 渲染用户创建弹窗。 */
-export function CreateUserDialog({ open, roles, onOpenChange, onSubmit }: CreateUserDialogProps) {
+export function CreateUserDialog({ open, roles, error, onOpenChange, onSubmit }: CreateUserDialogProps) {
   const [form, setForm] = useState<SystemUserCreateRequest>(EMPTY_CREATE_FORM)
   useEffect(() => { if (open) setForm(EMPTY_CREATE_FORM) }, [open])
   const needsPassword = selectedSuperAdminChanged([], form.roleIds, roles)
@@ -57,6 +60,7 @@ export function CreateUserDialog({ open, roles, onOpenChange, onSubmit }: Create
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader><DialogTitle>创建用户</DialogTitle><DialogDescription>用户名创建后不可修改，临时密码只展示一次。</DialogDescription></DialogHeader>
+        {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         <form className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
           <FieldGroup>
             <Field><FieldLabel htmlFor="create-username">用户名</FieldLabel><Input id="create-username" required value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} /></Field>
@@ -80,16 +84,19 @@ export type EditUserDialogProps = {
   onClose: () => void
   /** 保存显示名称。 */
   onSubmit: (displayName: string) => Promise<void>
+  /** 当前资料保存失败消息。 */
+  error: string
 }
 
 /** 渲染只允许修改显示名称的用户资料弹窗。 */
-export function EditUserDialog({ user, onClose, onSubmit }: EditUserDialogProps) {
+export function EditUserDialog({ user, error, onClose, onSubmit }: EditUserDialogProps) {
   const [displayName, setDisplayName] = useState('')
   useEffect(() => setDisplayName(user?.displayName || ''), [user])
   return (
     <Dialog open={Boolean(user)} onOpenChange={(open) => { if (!open) onClose() }}>
       <DialogContent>
         <DialogHeader><DialogTitle>编辑用户资料</DialogTitle><DialogDescription>用户名保持稳定，只能维护显示名称。</DialogDescription></DialogHeader>
+        {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         <FieldGroup><Field><FieldLabel htmlFor="edit-display-name">显示名称</FieldLabel><Input id="edit-display-name" required value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></Field></FieldGroup>
         <DialogFooter><Button variant="outline" onClick={onClose}>取消</Button><Button onClick={() => void onSubmit(displayName)}>保存资料</Button></DialogFooter>
       </DialogContent>
@@ -107,10 +114,12 @@ export type AssignRolesDialogProps = {
   onClose: () => void
   /** 提交整体角色集合。 */
   onSubmit: (request: SystemUserRolesRequest) => Promise<void>
+  /** 当前角色替换失败消息。 */
+  error: string
 }
 
 /** 渲染多角色整体替换弹窗。 */
-export function AssignRolesDialog({ user, roles, onClose, onSubmit }: AssignRolesDialogProps) {
+export function AssignRolesDialog({ user, roles, error, onClose, onSubmit }: AssignRolesDialogProps) {
   const [roleIds, setRoleIds] = useState<number[]>([])
   const [currentPassword, setCurrentPassword] = useState('')
   useEffect(() => { setRoleIds(user?.roleIds || []); setCurrentPassword('') }, [user])
@@ -128,6 +137,7 @@ export function AssignRolesDialog({ user, roles, onClose, onSubmit }: AssignRole
     <Dialog open={Boolean(user)} onOpenChange={(open) => { if (!open) onClose() }}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader><DialogTitle>分配用户角色</DialogTitle><DialogDescription>保存时整体替换角色集合，并校验授权版本。</DialogDescription></DialogHeader>
+        {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         <FieldGroup>
           <RoleCheckboxes roles={roles} selected={roleIds} onChange={setRoleIds} />
           {needsPassword && <Field><FieldLabel htmlFor="assign-current-password">当前密码</FieldLabel><Input id="assign-current-password" type="password" required value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /><FieldDescription>超级管理员角色变化需要二次认证。</FieldDescription></Field>}
@@ -173,17 +183,20 @@ export type UserDangerDialogProps = {
   onClose: () => void
   /** 确认执行。 */
   onConfirm: () => Promise<void>
+  /** 当前危险操作失败消息。 */
+  error: string
 }
 
 /** 对启停与密码重置提供不可跳过的二次确认。 */
-export function UserDangerDialog({ user, action, onClose, onConfirm }: UserDangerDialogProps) {
+export function UserDangerDialog({ user, action, error, onClose, onConfirm }: UserDangerDialogProps) {
   const isReset = action === 'reset-password'
   const verb = isReset ? '重置' : user?.enabled ? '禁用' : '启用'
   return (
     <AlertDialog open={Boolean(user && action)} onOpenChange={(open) => { if (!open) onClose() }}>
       <AlertDialogContent>
         <AlertDialogHeader><AlertDialogTitle>确认{verb}{isReset ? '密码' : '用户'}？</AlertDialogTitle><AlertDialogDescription>{isReset ? '重置后目标用户的全部控制台登录态将失效，MCP Token 不受影响。' : `将${verb}用户 ${user?.username || ''}。`}</AlertDialogDescription></AlertDialogHeader>
-        <AlertDialogFooter><AlertDialogCancel>取消</AlertDialogCancel><AlertDialogAction variant={verb === '启用' ? 'default' : 'destructive'} onClick={() => void onConfirm()}>确认{verb}</AlertDialogAction></AlertDialogFooter>
+        {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+        <AlertDialogFooter><AlertDialogCancel>取消</AlertDialogCancel><AlertDialogAction variant={verb === '启用' ? 'default' : 'destructive'} onClick={(event) => { event.preventDefault(); void onConfirm() }}>确认{verb}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   )

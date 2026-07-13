@@ -170,14 +170,48 @@ describe('RolesPage', () => {
     await waitFor(() => expect(mockedSyncPermissions).toHaveBeenCalledWith({ id: 20, authorizationVersion: 7, permissionIds: [] }))
   })
 
-  /** 授权冲突后刷新角色分页并保留明确错误。 */
-  it('处理角色授权版本冲突', async () => {
+  /** 含有操作者不可授予权限的角色不得进入整体替换流程。 */
+  it('禁止配置包含越界权限的角色', async () => {
+    mockedPageRoles.mockResolvedValue({ list: [role({ permissionIds: [101, 201], permissionCount: 2 })], total: 1 })
     const actor = userEvent.setup()
+    render(<RolesPage />)
+
+    const button = await screen.findByRole('button', { name: '配置 support 权限' })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('title', '角色包含当前用户不可授予的权限，无法配置')
+    await actor.click(button)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(mockedSyncPermissions).not.toHaveBeenCalled()
+  })
+
+  /** 非冲突写失败必须留在权限 Drawer 内展示。 */
+  it('在权限抽屉内展示写操作失败', async () => {
+    const actor = userEvent.setup()
+    mockedSyncPermissions.mockRejectedValueOnce(new Error('权限集合不合法'))
+    render(<RolesPage />)
+
+    await actor.click(await screen.findByRole('button', { name: '配置 support 权限' }))
+    await actor.click(screen.getByRole('button', { name: '保存权限' }))
+    const drawer = screen.getByRole('dialog')
+    expect(await within(drawer).findByText('权限集合不合法')).toBeInTheDocument()
+  })
+
+  /** 409 后关闭旧 Drawer，重新打开时必须提交刷新后的版本。 */
+  it('角色权限冲突后从新版本重新打开', async () => {
+    const actor = userEvent.setup()
+    mockedPageRoles
+      .mockResolvedValueOnce({ list: [role({ authorizationVersion: 7 })], total: 1 })
+      .mockResolvedValue({ list: [role({ authorizationVersion: 8 })], total: 1 })
     mockedSyncPermissions.mockRejectedValueOnce(new ApiError('授权已被其他管理员修改，请刷新后重试', { code: 409 }))
     render(<RolesPage />)
     await actor.click(await screen.findByRole('button', { name: '配置 support 权限' }))
     await actor.click(screen.getByRole('button', { name: '保存权限' }))
     expect(await screen.findByText('授权已被其他管理员修改，请刷新后重试')).toBeInTheDocument()
     await waitFor(() => expect(mockedPageRoles).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await actor.click(screen.getByRole('button', { name: '配置 support 权限' }))
+    await actor.click(screen.getByRole('button', { name: '保存权限' }))
+    await waitFor(() => expect(mockedSyncPermissions).toHaveBeenLastCalledWith({ id: 20, authorizationVersion: 8, permissionIds: [101] }))
   })
 })

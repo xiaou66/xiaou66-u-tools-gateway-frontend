@@ -12,6 +12,31 @@ import { Badge } from '@/shared/components/ui/badge'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/shared/components/ui/empty'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 
+/** 第一版权限动作的中文操作文案。 */
+const ACTION_LABELS: Record<string, string> = {
+  read: '查看',
+  create: '创建',
+  update: '更新',
+  delete: '删除',
+  'update-status': '启用或禁用',
+  'reset-password': '重置密码',
+  'assign-role': '分配角色',
+  'assign-permission': '分配权限',
+  clear: '清空',
+  'assign-scenario': '配置场景',
+  'assign-capability': '配置能力',
+  import: '导入',
+  edit: '编辑',
+  'check-update': '检查更新',
+  'apply-update': '应用更新',
+  publish: '发布',
+  rollback: '回滚',
+  'assign-resource': '配置资源',
+  sync: '同步',
+  'manage-all': '管理全部',
+  prepare: '执行准备',
+}
+
 /** 渲染固定权限目录。 */
 export function PermissionsPage() {
   const [groups, setGroups] = useState<PermissionDomainGroup[]>([])
@@ -52,7 +77,7 @@ function PermissionDomain({ group }: PermissionDomainProps) {
               {resource.permissions.map((permission) => (
                 <article key={permission.id} className="flex items-start justify-between gap-4 rounded-lg border p-3">
                   <div className="min-w-0"><h4 className="text-sm font-medium">{permission.name}</h4><p className="mt-1 text-sm text-muted-foreground">{permission.description}</p><code className="mt-2 block text-xs text-muted-foreground">{permission.code}</code></div>
-                  <Badge variant="outline">{permission.action}</Badge>
+                  <div className="flex shrink-0 flex-col items-end gap-1"><Badge variant="outline">{actionLabel(permission.action)}</Badge><code className="text-xs text-muted-foreground">{permission.action}</code></div>
                 </article>
               ))}
             </div>
@@ -61,4 +86,11 @@ function PermissionDomain({ group }: PermissionDomainProps) {
       </div>
     </section>
   )
+}
+
+/** 获取已登记权限动作的中文文案，未知动作必须在开发阶段显式暴露。 */
+function actionLabel(action: string): string {
+  const label = ACTION_LABELS[action]
+  if (!label) throw new Error(`未登记的权限动作: ${action}`)
+  return label
 }

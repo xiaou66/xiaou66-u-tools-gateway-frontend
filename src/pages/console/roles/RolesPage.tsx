@@ -26,9 +26,19 @@ import { RoleTable, type RoleRowActions } from './components/RoleTable'
 const PAGE_SIZE = 20
 
 /** 角色筛选条件。 */
-type RoleFilters = { keyword?: string; enabled?: boolean }
+type RoleFilters = {
+  /** 角色编码或名称关键字。 */
+  keyword?: string
+  /** 启用状态；未设置时查询全部状态。 */
+  enabled?: boolean
+}
 /** 角色危险操作状态。 */
-type DangerState = { role: SystemRole; action: 'status' | 'delete' } | null
+type DangerState = {
+  /** 当前操作角色。 */
+  role: SystemRole
+  /** 需要二次确认的操作类型。 */
+  action: 'status' | 'delete'
+} | null
 
 /** 汇总角色页面状态和写操作。 */
 function useRolesPage() {
@@ -37,8 +47,10 @@ function useRolesPage() {
   const [filters, setFilters] = useState<RoleFilters>({})
   const [data, setData] = useState<PageResult<SystemRole>>({ list: [], total: 0 })
   const [permissions, setPermissions] = useState<SystemPermission[]>([])
+  const [permissionsReady, setPermissionsReady] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [modalError, setModalError] = useState('')
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<SystemRole | null>(null)
   const [permissionRole, setPermissionRole] = useState<SystemRole | null>(null)
@@ -54,16 +66,27 @@ function useRolesPage() {
   }, [filters, pageNo])
 
   useEffect(() => { void loadRoles() }, [loadRoles])
-  useEffect(() => { void listPermissions().then(setPermissions).catch((reason: unknown) => setError(errorMessage(reason, '加载权限目录失败'))) }, [])
+  useEffect(() => {
+    void listPermissions()
+      .then(setPermissions)
+      .catch((reason: unknown) => setError(errorMessage(reason, '加载权限目录失败')))
+      .finally(() => setPermissionsReady(true))
+  }, [])
 
   /** 执行角色写操作并按需处理授权冲突。 */
   const mutate = async (operation: () => Promise<unknown>, close: () => void) => {
     setError('')
+    setModalError('')
     try { await operation(); close(); await loadRoles(); toast.success('角色信息已更新') }
     catch (reason) {
       const message = errorMessage(reason, '角色操作失败')
-      if (reason instanceof ApiError && reason.code === 409) await loadRoles()
-      setError(message)
+      if (reason instanceof ApiError && reason.code === 409) {
+        close()
+        await loadRoles()
+        setError(message)
+        return
+      }
+      setModalError(message)
     }
   }
 
@@ -83,17 +106,20 @@ function useRolesPage() {
     await mutate(operation, () => setDanger(null))
   }
 
-  /** 内置角色不允许任何写操作。 */
+  /** 目录只包含当前操作者实时拥有的可授予权限。 */
+  const grantablePermissions = useMemo(() => permissions.filter((permission) => auth.hasPermission(permission.code)), [auth, permissions])
+  const grantablePermissionIds = useMemo(() => new Set(grantablePermissions.map((permission) => permission.id)), [grantablePermissions])
+
+  /** 内置角色不允许写，越界角色不允许进入权限整体替换。 */
   const actionsFor = (role: SystemRole): RoleRowActions => ({
     edit: !role.builtIn && auth.hasPermission(PERMISSIONS.SYSTEM_ROLE_UPDATE),
     status: !role.builtIn && auth.hasPermission(PERMISSIONS.SYSTEM_ROLE_UPDATE_STATUS),
     delete: !role.builtIn && auth.hasPermission(PERMISSIONS.SYSTEM_ROLE_DELETE),
-    permissions: !role.builtIn && auth.hasPermission(PERMISSIONS.SYSTEM_ROLE_ASSIGN_PERMISSION),
+    permissions: permissionsReady && !role.builtIn && auth.hasPermission(PERMISSIONS.SYSTEM_ROLE_ASSIGN_PERMISSION),
+    permissionsBlocked: role.permissionIds.some((id) => !grantablePermissionIds.has(id)),
   })
 
-  /** 目录只包含当前操作者实时拥有的可授予权限。 */
-  const grantablePermissions = useMemo(() => permissions.filter((permission) => auth.hasPermission(permission.code)), [auth, permissions])
-  return { auth, pageNo, setPageNo, filters, setFilters, data, loading, error, formOpen, setFormOpen, editing, setEditing, permissionRole, setPermissionRole, danger, setDanger, grantablePermissions, actionsFor, submitForm, confirmDanger, mutate }
+  return { auth, pageNo, setPageNo, filters, setFilters, data, loading, error, modalError, setModalError, formOpen, setFormOpen, editing, setEditing, permissionRole, setPermissionRole, danger, setDanger, grantablePermissions, actionsFor, submitForm, confirmDanger, mutate }
 }
 
 /** 渲染角色管理页。 */
@@ -105,20 +131,20 @@ export function RolesPage() {
   /** 应用筛选并返回第一页。 */
   const search = () => { state.setPageNo(1); state.setFilters({ keyword: keyword.trim() || undefined, enabled: enabled === 'all' ? undefined : enabled === 'true' }) }
   /** 打开空白创建表单。 */
-  const openCreate = () => { state.setEditing(null); state.setFormOpen(true) }
+  const openCreate = () => { state.setModalError(''); state.setEditing(null); state.setFormOpen(true) }
   /** 打开指定角色编辑表单。 */
-  const openEdit = (role: SystemRole) => { state.setEditing(role); state.setFormOpen(true) }
+  const openEdit = (role: SystemRole) => { state.setModalError(''); state.setEditing(role); state.setFormOpen(true) }
 
   return (
     <section className="flex min-h-svh flex-col gap-5 p-6">
       <header className="flex flex-wrap items-start justify-between gap-4"><div><h1 className="text-2xl font-semibold tracking-normal">角色管理</h1><p className="mt-1 text-sm text-muted-foreground">维护职责角色及其可解释权限来源。</p></div>{state.auth.hasPermission(PERMISSIONS.SYSTEM_ROLE_CREATE) && <Button onClick={openCreate}><Plus data-icon="inline-start" />创建角色</Button>}</header>
       <FieldGroup className="rounded-lg border p-4 md:flex-row md:items-end"><Field><FieldLabel htmlFor="role-keyword">角色关键字</FieldLabel><Input id="role-keyword" value={keyword} placeholder="角色编码或名称" onChange={(event) => setKeyword(event.target.value)} /></Field><Field><FieldLabel htmlFor="role-status">角色状态</FieldLabel><Select value={enabled} onValueChange={setEnabled}><SelectTrigger id="role-status" aria-label="角色状态"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="all">全部状态</SelectItem><SelectItem value="true">已启用</SelectItem><SelectItem value="false">已禁用</SelectItem></SelectGroup></SelectContent></Select></Field><Button variant="outline" onClick={search}><Search data-icon="inline-start" />查询</Button></FieldGroup>
       {state.error && <Alert variant="destructive"><AlertDescription>{state.error}</AlertDescription></Alert>}
-      {state.loading ? <Skeleton className="h-80 rounded-lg" /> : <RoleTable roles={state.data.list} actionsFor={state.actionsFor} onEdit={openEdit} onPermissions={state.setPermissionRole} onToggleStatus={(role) => state.setDanger({ role, action: 'status' })} onDelete={(role) => state.setDanger({ role, action: 'delete' })} />}
+      {state.loading ? <Skeleton className="h-80 rounded-lg" /> : <RoleTable roles={state.data.list} actionsFor={state.actionsFor} onEdit={openEdit} onPermissions={(role) => { state.setModalError(''); state.setPermissionRole(role) }} onToggleStatus={(role) => { state.setModalError(''); state.setDanger({ role, action: 'status' }) }} onDelete={(role) => { state.setModalError(''); state.setDanger({ role, action: 'delete' }) }} />}
       <footer className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground"><span>共 {state.data.total} 条，第 {state.pageNo} / {pageCount} 页</span><div className="flex gap-2"><Button variant="outline" disabled={state.pageNo <= 1 || state.loading} onClick={() => state.setPageNo((value) => value - 1)}>上一页</Button><Button variant="outline" disabled={state.pageNo >= pageCount || state.loading} onClick={() => state.setPageNo((value) => value + 1)}>下一页</Button></div></footer>
-      <RoleFormDialog open={state.formOpen} role={state.editing} onOpenChange={(open) => { state.setFormOpen(open); if (!open) state.setEditing(null) }} onSubmit={state.submitForm} />
-      <RolePermissionsDrawer role={state.permissionRole} permissions={state.grantablePermissions} onClose={() => state.setPermissionRole(null)} onSubmit={(request: SystemRolePermissionsRequest) => state.mutate(() => syncRolePermissions(request), () => state.setPermissionRole(null))} />
-      <RoleDangerDialog role={state.danger?.role || null} action={state.danger?.action || null} onClose={() => state.setDanger(null)} onConfirm={state.confirmDanger} />
+      <RoleFormDialog open={state.formOpen} role={state.editing} error={state.modalError} onOpenChange={(open) => { state.setFormOpen(open); if (!open) { state.setEditing(null); state.setModalError('') } }} onSubmit={state.submitForm} />
+      <RolePermissionsDrawer role={state.permissionRole} permissions={state.grantablePermissions} error={state.modalError} onClose={() => { state.setPermissionRole(null); state.setModalError('') }} onSubmit={(request: SystemRolePermissionsRequest) => state.mutate(() => syncRolePermissions(request), () => state.setPermissionRole(null))} />
+      <RoleDangerDialog role={state.danger?.role || null} action={state.danger?.action || null} error={state.modalError} onClose={() => { state.setDanger(null); state.setModalError('') }} onConfirm={state.confirmDanger} />
     </section>
   )
 }

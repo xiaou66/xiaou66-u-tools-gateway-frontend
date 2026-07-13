@@ -30,10 +30,20 @@ const ROLE_OPTION_PAGE_SIZE = 100
 const SUPER_ADMIN_ROLE = 'super_admin'
 
 /** 页面提交后的用户筛选。 */
-type UserFilters = { keyword?: string; enabled?: boolean }
+type UserFilters = {
+  /** 用户名或显示名称关键字。 */
+  keyword?: string
+  /** 启用状态；未设置时查询全部状态。 */
+  enabled?: boolean
+}
 
 /** 危险操作状态。 */
-type DangerState = { user: SystemUser; action: 'status' | 'reset-password' } | null
+type DangerState = {
+  /** 当前操作用户。 */
+  user: SystemUser
+  /** 需要二次确认的操作类型。 */
+  action: 'status' | 'reset-password'
+} | null
 
 /** 汇总用户页状态与服务端动作，保持渲染组件只负责编排。 */
 function useUsersPage() {
@@ -44,6 +54,7 @@ function useUsersPage() {
   const [roles, setRoles] = useState<SystemRole[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [modalError, setModalError] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
   const [editing, setEditing] = useState<SystemUser | null>(null)
   const [assigning, setAssigning] = useState<SystemUser | null>(null)
@@ -73,6 +84,7 @@ function useUsersPage() {
   /** 统一执行普通变更并刷新分页。 */
   const mutate = async (operation: () => Promise<unknown>, close: () => void) => {
     setError('')
+    setModalError('')
     try {
       await operation()
       close()
@@ -81,15 +93,19 @@ function useUsersPage() {
     } catch (reason) {
       const message = errorMessage(reason, '用户操作失败')
       if (reason instanceof ApiError && reason.code === 409) {
+        close()
         await loadUsers()
+        setError(message)
+        return
       }
-      setError(message)
+      setModalError(message)
     }
   }
 
   /** 创建用户后切换到只展示一次的临时密码结果。 */
   const submitCreate = async (request: SystemUserCreateRequest) => {
     setError('')
+    setModalError('')
     try {
       const result = await createUser(request)
       setCreateOpen(false)
@@ -97,7 +113,7 @@ function useUsersPage() {
       await loadUsers()
       toast.success('用户已创建')
     } catch (reason) {
-      setError(errorMessage(reason, '创建用户失败'))
+      setModalError(errorMessage(reason, '创建用户失败'))
     }
   }
 
@@ -109,6 +125,7 @@ function useUsersPage() {
       return
     }
     setError('')
+    setModalError('')
     try {
       const result = await resetUserPassword(danger.user.id)
       setDanger(null)
@@ -116,7 +133,7 @@ function useUsersPage() {
       await loadUsers()
       toast.success('密码已重置')
     } catch (reason) {
-      setError(errorMessage(reason, '重置密码失败'))
+      setModalError(errorMessage(reason, '重置密码失败'))
     }
   }
 
@@ -134,7 +151,7 @@ function useUsersPage() {
     }
   }
 
-  return { auth, pageNo, setPageNo, filters, setFilters, data, loading, error, createOpen, setCreateOpen, editing, setEditing, assigning, setAssigning, danger, setDanger, temporaryPassword, setTemporaryPassword, assignableRoles, actionsFor, submitCreate, confirmDanger, mutate }
+  return { auth, pageNo, setPageNo, filters, setFilters, data, loading, error, modalError, setModalError, createOpen, setCreateOpen, editing, setEditing, assigning, setAssigning, danger, setDanger, temporaryPassword, setTemporaryPassword, assignableRoles, actionsFor, submitCreate, confirmDanger, mutate }
 }
 
 /** 渲染用户分页管理页。 */
@@ -152,19 +169,19 @@ export function UsersPage() {
 
   return (
     <section className="flex min-h-svh flex-col gap-5 p-6">
-      <header className="flex flex-wrap items-start justify-between gap-4"><div><h1 className="text-2xl font-semibold tracking-normal">用户管理</h1><p className="mt-1 text-sm text-muted-foreground">维护内部账号、状态和角色来源。</p></div>{state.auth.hasPermission(PERMISSIONS.SYSTEM_USER_CREATE) && <Button onClick={() => state.setCreateOpen(true)}><Plus data-icon="inline-start" />创建用户</Button>}</header>
+      <header className="flex flex-wrap items-start justify-between gap-4"><div><h1 className="text-2xl font-semibold tracking-normal">用户管理</h1><p className="mt-1 text-sm text-muted-foreground">维护内部账号、状态和角色来源。</p></div>{state.auth.hasPermission(PERMISSIONS.SYSTEM_USER_CREATE) && <Button onClick={() => { state.setModalError(''); state.setCreateOpen(true) }}><Plus data-icon="inline-start" />创建用户</Button>}</header>
       <FieldGroup className="rounded-lg border p-4 md:flex-row md:items-end">
         <Field><FieldLabel htmlFor="user-keyword">用户关键字</FieldLabel><Input id="user-keyword" value={keyword} placeholder="用户名或显示名称" onChange={(event) => setKeyword(event.target.value)} /></Field>
         <Field><FieldLabel htmlFor="user-status">用户状态</FieldLabel><Select value={enabled} onValueChange={setEnabled}><SelectTrigger id="user-status" aria-label="用户状态"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="all">全部状态</SelectItem><SelectItem value="true">已启用</SelectItem><SelectItem value="false">已禁用</SelectItem></SelectGroup></SelectContent></Select></Field>
         <Button variant="outline" onClick={search}><Search data-icon="inline-start" />查询</Button>
       </FieldGroup>
       {state.error && <Alert variant="destructive"><AlertDescription>{state.error}</AlertDescription></Alert>}
-      {state.loading ? <Skeleton className="h-80 rounded-lg" /> : <UserTable users={state.data.list} actionsFor={state.actionsFor} onEdit={state.setEditing} onAssignRoles={state.setAssigning} onToggleStatus={(user) => state.setDanger({ user, action: 'status' })} onResetPassword={(user) => state.setDanger({ user, action: 'reset-password' })} />}
+      {state.loading ? <Skeleton className="h-80 rounded-lg" /> : <UserTable users={state.data.list} actionsFor={state.actionsFor} onEdit={(user) => { state.setModalError(''); state.setEditing(user) }} onAssignRoles={(user) => { state.setModalError(''); state.setAssigning(user) }} onToggleStatus={(user) => { state.setModalError(''); state.setDanger({ user, action: 'status' }) }} onResetPassword={(user) => { state.setModalError(''); state.setDanger({ user, action: 'reset-password' }) }} />}
       <footer className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground"><span>共 {state.data.total} 条，第 {state.pageNo} / {pageCount} 页</span><div className="flex gap-2"><Button variant="outline" disabled={state.pageNo <= 1 || state.loading} onClick={() => state.setPageNo((value) => value - 1)}>上一页</Button><Button variant="outline" disabled={state.pageNo >= pageCount || state.loading} onClick={() => state.setPageNo((value) => value + 1)}>下一页</Button></div></footer>
-      <CreateUserDialog open={state.createOpen} roles={state.assignableRoles} onOpenChange={state.setCreateOpen} onSubmit={state.submitCreate} />
-      <EditUserDialog user={state.editing} onClose={() => state.setEditing(null)} onSubmit={async (displayName) => { if (state.editing) await state.mutate(() => updateUser({ id: state.editing!.id, displayName }), () => state.setEditing(null)) }} />
-      <AssignRolesDialog user={state.assigning} roles={state.assignableRoles} onClose={() => state.setAssigning(null)} onSubmit={(request: SystemUserRolesRequest) => state.mutate(() => assignUserRoles(request), () => state.setAssigning(null))} />
-      <UserDangerDialog user={state.danger?.user || null} action={state.danger?.action || null} onClose={() => state.setDanger(null)} onConfirm={state.confirmDanger} />
+      <CreateUserDialog open={state.createOpen} roles={state.assignableRoles} error={state.modalError} onOpenChange={(open) => { state.setCreateOpen(open); if (!open) state.setModalError('') }} onSubmit={state.submitCreate} />
+      <EditUserDialog user={state.editing} error={state.modalError} onClose={() => { state.setEditing(null); state.setModalError('') }} onSubmit={async (displayName) => { if (state.editing) await state.mutate(() => updateUser({ id: state.editing!.id, displayName }), () => state.setEditing(null)) }} />
+      <AssignRolesDialog user={state.assigning} roles={state.assignableRoles} error={state.modalError} onClose={() => { state.setAssigning(null); state.setModalError('') }} onSubmit={(request: SystemUserRolesRequest) => state.mutate(() => assignUserRoles(request), () => state.setAssigning(null))} />
+      <UserDangerDialog user={state.danger?.user || null} action={state.danger?.action || null} error={state.modalError} onClose={() => { state.setDanger(null); state.setModalError('') }} onConfirm={state.confirmDanger} />
       <TemporaryPasswordDialog password={state.temporaryPassword} onClose={() => state.setTemporaryPassword(null)} />
     </section>
   )

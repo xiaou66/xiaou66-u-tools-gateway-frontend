@@ -11,7 +11,18 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/shared/compo
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/components/ui/table'
 
 /** 角色行允许操作。 */
-export type RoleRowActions = { /** 编辑资料。 */ edit: boolean; /** 启停角色。 */ status: boolean; /** 删除角色。 */ delete: boolean; /** 配置权限。 */ permissions: boolean }
+export type RoleRowActions = {
+  /** 编辑资料。 */
+  edit: boolean
+  /** 启停角色。 */
+  status: boolean
+  /** 删除角色。 */
+  delete: boolean
+  /** 展示配置权限入口。 */
+  permissions: boolean
+  /** 现有权限超出操作者可授予集合。 */
+  permissionsBlocked: boolean
+}
 
 /** 角色表格属性。 */
 export type RoleTableProps = {
@@ -43,7 +54,7 @@ function RoleRow({ role, actions, onEdit, onToggleStatus, onDelete, onPermission
     <TableRow><TableCell><div className="flex flex-col gap-1"><span className="font-medium">{role.name}</span><code className="text-xs text-muted-foreground">{role.code}</code><span className="text-xs text-muted-foreground">{role.description || '-'}</span></div></TableCell>
       <TableCell><div className="flex gap-2"><Badge variant={role.enabled ? 'default' : 'secondary'}>{role.enabled ? '已启用' : '已禁用'}</Badge>{role.builtIn && <Badge variant="outline">内置</Badge>}</div></TableCell>
       <TableCell>{role.userCount}</TableCell><TableCell>{role.permissionCount}</TableCell>
-      <TableCell><div className="flex flex-wrap justify-end gap-2">{actions.edit && <Button variant="outline" size="sm" aria-label={`编辑 ${role.code}`} onClick={() => onEdit(role)}>编辑</Button>}{actions.permissions && <Button variant="outline" size="sm" aria-label={`配置 ${role.code} 权限`} onClick={() => onPermissions(role)}>配置权限</Button>}{actions.status && <Button variant="ghost" size="sm" aria-label={`${role.enabled ? '禁用' : '启用'} ${role.code}`} onClick={() => onToggleStatus(role)}>{role.enabled ? '禁用' : '启用'}</Button>}{actions.delete && <Button variant="ghost" size="sm" aria-label={`删除 ${role.code}`} disabled={deleteBlocked} title={deleteBlocked ? '仅可删除已禁用且无关联用户的角色' : undefined} onClick={() => onDelete(role)}>删除</Button>}</div></TableCell>
+      <TableCell><div className="flex flex-wrap justify-end gap-2">{actions.edit && <Button variant="outline" size="sm" aria-label={`编辑 ${role.code}`} onClick={() => onEdit(role)}>编辑</Button>}{actions.permissions && <Button variant="outline" size="sm" aria-label={`配置 ${role.code} 权限`} disabled={actions.permissionsBlocked} title={actions.permissionsBlocked ? '角色包含当前用户不可授予的权限，无法配置' : undefined} onClick={() => onPermissions(role)}>配置权限</Button>}{actions.status && <Button variant="ghost" size="sm" aria-label={`${role.enabled ? '禁用' : '启用'} ${role.code}`} onClick={() => onToggleStatus(role)}>{role.enabled ? '禁用' : '启用'}</Button>}{actions.delete && <Button variant="ghost" size="sm" aria-label={`删除 ${role.code}`} disabled={deleteBlocked} title={deleteBlocked ? '仅可删除已禁用且无关联用户的角色' : undefined} onClick={() => onDelete(role)}>删除</Button>}</div></TableCell>
     </TableRow>
   )
 }

@@ -161,6 +161,21 @@ describe('UsersPage', () => {
     expect(screen.queryByText('Temp-Only-9')).not.toBeInTheDocument()
   })
 
+  /** 创建失败必须留在当前弹窗，并在弹窗内展示服务端错误。 */
+  it('在创建弹窗内展示写操作失败', async () => {
+    const actor = userEvent.setup()
+    mockedCreateUser.mockRejectedValueOnce(new Error('用户名已存在'))
+    render(<UsersPage />)
+
+    await actor.click(await screen.findByRole('button', { name: '创建用户' }))
+    await actor.type(screen.getByLabelText('用户名'), 'member')
+    await actor.type(screen.getByLabelText('显示名称'), '重复成员')
+    await actor.click(screen.getByRole('button', { name: '确认创建' }))
+
+    const dialog = screen.getByRole('dialog')
+    expect(await within(dialog).findByText('用户名已存在')).toBeInTheDocument()
+  })
+
   /** 当前用户只能编辑自己的显示名称，危险操作入口不得渲染。 */
   it('隐藏当前用户的启停重置和角色分配入口', async () => {
     mockedPageUsers.mockResolvedValue({
@@ -198,9 +213,12 @@ describe('UsersPage', () => {
     expect(await screen.findByText('Reset-Only-8')).toBeInTheDocument()
   })
 
-  /** 角色替换携带读取版本；409 冲突必须重新加载，不能静默覆盖。 */
-  it('分配多角色并处理授权版本冲突', async () => {
+  /** 409 后关闭旧弹窗，重新打开时必须使用刷新后的授权版本。 */
+  it('角色分配冲突后从新版本重新打开', async () => {
     const actor = userEvent.setup()
+    mockedPageUsers
+      .mockResolvedValueOnce({ list: [user({ authorizationVersion: 4 })], total: 1 })
+      .mockResolvedValue({ list: [user({ authorizationVersion: 5 })], total: 1 })
     mockedAssignUserRoles.mockRejectedValueOnce(new ApiError('授权已被其他管理员修改，请刷新后重试', { code: 409 }))
     render(<UsersPage />)
     await screen.findByText('member')
@@ -216,5 +234,14 @@ describe('UsersPage', () => {
     }))
     expect(await screen.findByText('授权已被其他管理员修改，请刷新后重试')).toBeInTheDocument()
     await waitFor(() => expect(mockedPageUsers).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await actor.click(screen.getByRole('button', { name: '分配 member 角色' }))
+    await actor.click(screen.getByRole('button', { name: '保存角色' }))
+    await waitFor(() => expect(mockedAssignUserRoles).toHaveBeenLastCalledWith({
+      id: 2,
+      authorizationVersion: 5,
+      roleIds: [11],
+    }))
   })
 })

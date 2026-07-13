@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import type { PermissionDomainGroup } from '@/features/system-access/permissionCatalog'
 import { groupPermissions } from '@/features/system-access/permissionCatalog'
 import type { SystemPermission, SystemRole, SystemRoleCreateRequest, SystemRolePermissionsRequest } from '@/features/system-access/types'
+import { Alert, AlertDescription } from '@/shared/components/ui/alert'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/shared/components/ui/alert-dialog'
 import { Button } from '@/shared/components/ui/button'
 import { Checkbox } from '@/shared/components/ui/checkbox'
@@ -23,13 +24,14 @@ export type RoleFormDialogProps = {
   /** 编辑目标，为空时创建角色。 */ role: SystemRole | null
   /** 关闭或打开弹窗。 */ onOpenChange: (open: boolean) => void
   /** 提交创建字段或编辑资料。 */ onSubmit: (form: SystemRoleCreateRequest) => Promise<void>
+  /** 当前资料写入失败消息。 */ error: string
 }
 
 /** 角色表单初始值。 */
 const EMPTY_FORM: SystemRoleCreateRequest = { code: '', name: '', description: '', enabled: true }
 
 /** 渲染角色创建与资料编辑弹窗。 */
-export function RoleFormDialog({ open, role, onOpenChange, onSubmit }: RoleFormDialogProps) {
+export function RoleFormDialog({ open, role, error, onOpenChange, onSubmit }: RoleFormDialogProps) {
   const [form, setForm] = useState<SystemRoleCreateRequest>(EMPTY_FORM)
   useEffect(() => {
     setForm(role ? { code: role.code, name: role.name, description: role.description, enabled: role.enabled } : EMPTY_FORM)
@@ -45,6 +47,7 @@ export function RoleFormDialog({ open, role, onOpenChange, onSubmit }: RoleFormD
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader><DialogTitle>{role ? `编辑角色 ${role.code}` : '创建角色'}</DialogTitle><DialogDescription>{role ? '角色编码创建后不可修改。' : '创建自定义角色后可单独配置权限。'}</DialogDescription></DialogHeader>
+        {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         <form className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
           <FieldGroup>
             {!role && <Field><FieldLabel htmlFor="role-code">角色编码</FieldLabel><Input id="role-code" required value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value })} /></Field>}
@@ -65,10 +68,11 @@ export type RolePermissionsDrawerProps = {
   /** 当前操作者实时可授予的权限目录。 */ permissions: SystemPermission[]
   /** 关闭抽屉。 */ onClose: () => void
   /** 提交整体权限集合。 */ onSubmit: (request: SystemRolePermissionsRequest) => Promise<void>
+  /** 当前权限替换失败消息。 */ error: string
 }
 
 /** 渲染按中文领域与资源分组的权限 Checkbox 抽屉。 */
-export function RolePermissionsDrawer({ role, permissions, onClose, onSubmit }: RolePermissionsDrawerProps) {
+export function RolePermissionsDrawer({ role, permissions, error, onClose, onSubmit }: RolePermissionsDrawerProps) {
   const [permissionIds, setPermissionIds] = useState<number[]>([])
   const groups = groupPermissions(permissions)
   useEffect(() => {
@@ -86,7 +90,7 @@ export function RolePermissionsDrawer({ role, permissions, onClose, onSubmit }: 
     <Drawer open={Boolean(role)} onOpenChange={(open) => { if (!open) onClose() }}>
       <DrawerContent>
         <DrawerHeader><DrawerTitle>配置角色权限</DrawerTitle><DrawerDescription>仅展示当前操作者可授予的权限，保存时整体替换角色权限集合。</DrawerDescription></DrawerHeader>
-        <div className="flex flex-1 flex-col gap-6 overflow-y-auto p-4">{groups.map((group) => <PermissionDomainCheckboxes key={group.domain} group={group} selected={permissionIds} onChange={setPermissionIds} />)}</div>
+        <div className="flex flex-1 flex-col gap-6 overflow-y-auto p-4">{error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}{groups.map((group) => <PermissionDomainCheckboxes key={group.domain} group={group} selected={permissionIds} onChange={setPermissionIds} />)}</div>
         <DrawerFooter><div className="flex justify-end gap-2"><Button variant="outline" onClick={onClose}>取消</Button><Button onClick={() => void submit()}>保存权限</Button></div></DrawerFooter>
       </DrawerContent>
     </Drawer>
@@ -104,13 +108,13 @@ function PermissionDomainCheckboxes({ group, selected, onChange }: PermissionDom
 }
 
 /** 角色危险操作确认属性。 */
-export type RoleDangerDialogProps = { /** 操作目标。 */ role: SystemRole | null; /** 操作类型。 */ action: 'status' | 'delete' | null; /** 关闭确认。 */ onClose: () => void; /** 执行确认操作。 */ onConfirm: () => Promise<void> }
+export type RoleDangerDialogProps = { /** 操作目标。 */ role: SystemRole | null; /** 操作类型。 */ action: 'status' | 'delete' | null; /** 当前危险操作失败消息。 */ error: string; /** 关闭确认。 */ onClose: () => void; /** 执行确认操作。 */ onConfirm: () => Promise<void> }
 
 /** 对角色启停和删除提供二次确认。 */
-export function RoleDangerDialog({ role, action, onClose, onConfirm }: RoleDangerDialogProps) {
+export function RoleDangerDialog({ role, action, error, onClose, onConfirm }: RoleDangerDialogProps) {
   const verb = action === 'delete' ? '删除' : role?.enabled ? '禁用' : '启用'
   return (
-    <AlertDialog open={Boolean(role && action)} onOpenChange={(open) => { if (!open) onClose() }}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>确认{verb}角色？</AlertDialogTitle><AlertDialogDescription>{action === 'delete' ? '角色删除后无法恢复，仅已禁用且无关联用户的自定义角色可删除。' : `${verb}后将${verb === '禁用' ? '立即停止' : '重新开始'}贡献权限，用户关系保持不变。`}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>取消</AlertDialogCancel><AlertDialogAction variant={verb === '启用' ? 'default' : 'destructive'} onClick={() => void onConfirm()}>确认{verb}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+    <AlertDialog open={Boolean(role && action)} onOpenChange={(open) => { if (!open) onClose() }}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>确认{verb}角色？</AlertDialogTitle><AlertDialogDescription>{action === 'delete' ? '角色删除后无法恢复，仅已禁用且无关联用户的自定义角色可删除。' : `${verb}后将${verb === '禁用' ? '立即停止' : '重新开始'}贡献权限，用户关系保持不变。`}</AlertDialogDescription></AlertDialogHeader>{error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}<AlertDialogFooter><AlertDialogCancel>取消</AlertDialogCancel><AlertDialogAction variant={verb === '启用' ? 'default' : 'destructive'} onClick={(event) => { event.preventDefault(); void onConfirm() }}>确认{verb}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   )
 }
 

@@ -37,6 +37,7 @@ function useSystemAuditPage() {
   const [detail, setDetail] = useState<SystemAuditLog | null>(null)
   const [detailError, setDetailError] = useState('')
   const [clearOpen, setClearOpen] = useState(false)
+  const [clearError, setClearError] = useState('')
 
   /** 读取当前服务端分页。 */
   const loadPage = useCallback(async () => {
@@ -59,16 +60,26 @@ function useSystemAuditPage() {
   /** 应用筛选后返回第一页。 */
   const applyFilters = (next: SystemAuditFiltersValue) => { setPageNo(1); setFilters(next) }
 
-  /** 二次认证清空后关闭确认并刷新审计证据。 */
+  /** 二次认证清空后关闭确认，并确保从有效分页读取新的清空事件。 */
   const clearLogs = async (currentPassword: string) => {
-    setError('')
-    try { await clearSystemAuditLogs({ currentPassword }); setClearOpen(false); await loadPage(); toast.success('系统审计已清空') }
-    catch (reason) { setError(errorMessage(reason, '清空系统审计失败')) }
+    setClearError('')
+    try {
+      await clearSystemAuditLogs({ currentPassword })
+      setClearOpen(false)
+      if (pageNo === 1) await loadPage()
+      else setPageNo(1)
+      toast.success('系统审计已清空')
+    } catch (reason) {
+      setClearError(errorMessage(reason, '清空系统审计失败'))
+    }
   }
+
+  /** 打开或关闭清空确认时移除上一次提交错误。 */
+  const changeClearOpen = (open: boolean) => { setClearError(''); setClearOpen(open) }
 
   /** 超级管理员角色和清空权限必须同时满足。 */
   const canClear = Boolean(auth.identity?.roles.includes(SUPER_ADMIN_ROLE) && auth.hasPermission(PERMISSIONS.SYSTEM_AUDIT_CLEAR))
-  return { pageNo, setPageNo, data, loading, error, detailId, setDetailId, detail, detailError, clearOpen, setClearOpen, applyFilters, clearLogs, canClear }
+  return { pageNo, setPageNo, data, loading, error, detailId, setDetailId, detail, detailError, clearOpen, clearError, changeClearOpen, applyFilters, clearLogs, canClear }
 }
 
 /** 渲染系统操作审计管理页。 */
@@ -77,13 +88,13 @@ export function SystemAuditPage() {
   const pageCount = Math.max(1, Math.ceil(state.data.total / PAGE_SIZE))
   return (
     <section className="flex min-h-svh flex-col gap-5 p-6">
-      <header className="flex flex-wrap items-start justify-between gap-4"><div><h1 className="text-2xl font-semibold tracking-normal">系统审计</h1><p className="mt-1 text-sm text-muted-foreground">调查身份认证、用户与角色授权变化。</p></div>{state.canClear && <Button variant="destructive" aria-label="清空系统审计" onClick={() => state.setClearOpen(true)}><Trash2 data-icon="inline-start" />清空审计</Button>}</header>
+      <header className="flex flex-wrap items-start justify-between gap-4"><div><h1 className="text-2xl font-semibold tracking-normal">系统审计</h1><p className="mt-1 text-sm text-muted-foreground">调查身份认证、用户与角色授权变化。</p></div>{state.canClear && <Button variant="destructive" aria-label="清空系统审计" onClick={() => state.changeClearOpen(true)}><Trash2 data-icon="inline-start" />清空审计</Button>}</header>
       <SystemAuditFilters onSubmit={state.applyFilters} />
       {state.error && <Alert variant="destructive"><AlertDescription>{state.error}</AlertDescription></Alert>}
       {state.loading ? <Skeleton className="h-80 rounded-lg" /> : <SystemAuditTable logs={state.data.list} onView={state.setDetailId} />}
       <footer className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground"><span>共 {state.data.total} 条，第 {state.pageNo} / {pageCount} 页</span><div className="flex gap-2"><Button variant="outline" disabled={state.pageNo <= 1 || state.loading} onClick={() => state.setPageNo((value) => value - 1)}>上一页</Button><Button variant="outline" disabled={state.pageNo >= pageCount || state.loading} onClick={() => state.setPageNo((value) => value + 1)}>下一页</Button></div></footer>
       <SystemAuditDetailDrawer open={Boolean(state.detailId)} log={state.detail} error={state.detailError} onOpenChange={(open) => { if (!open) state.setDetailId(null) }} />
-      <SystemAuditClearDialog open={state.clearOpen} onOpenChange={state.setClearOpen} onConfirm={state.clearLogs} />
+      <SystemAuditClearDialog open={state.clearOpen} error={state.clearError} onOpenChange={state.changeClearOpen} onConfirm={state.clearLogs} />
     </section>
   )
 }

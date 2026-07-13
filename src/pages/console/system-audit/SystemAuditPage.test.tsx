@@ -4,7 +4,7 @@
  * 该文件锁定服务端组合筛选、详情安全摘要和超级管理员清空流程，确保系统
  * 审计与 MCP 调用审计保持独立，并且销毁历史必须经过当前密码二次认证。
  */
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuth } from '@/features/auth/useAuth'
@@ -103,6 +103,7 @@ describe('SystemAuditPage', () => {
   /** 详情通过独立 API 获取，并移除摘要中的凭据字段。 */
   it('展示详情与脱敏变更摘要', async () => {
     mockedGetLog.mockResolvedValue(auditLog({
+      targetType: 'PROJECT',
       changeSummary: '{"displayName":"成员","temporaryPassword":"Temp-Secret","nested":{"tokenHash":"hash-value"}}',
     }))
     const actor = userEvent.setup()
@@ -111,6 +112,8 @@ describe('SystemAuditPage', () => {
     await waitFor(() => expect(mockedGetLog).toHaveBeenCalledWith(501))
     expect(await screen.findByRole('dialog')).toHaveTextContent('系统审计详情 #501')
     expect(screen.getByRole('dialog')).toHaveTextContent('成员')
+    expect(screen.getByRole('dialog')).toHaveTextContent('项目')
+    expect(screen.getByRole('dialog')).toHaveTextContent('PROJECT')
     expect(screen.queryByText(/Temp-Secret|temporaryPassword|hash-value|tokenHash/)).not.toBeInTheDocument()
   })
 
@@ -134,5 +137,36 @@ describe('SystemAuditPage', () => {
     await actor.click(screen.getByRole('button', { name: '确认清空' }))
     await waitFor(() => expect(mockedClearLogs).toHaveBeenCalledWith({ currentPassword: 'Current-Password' }))
     await waitFor(() => expect(mockedPageLogs).toHaveBeenCalledTimes(2))
+  })
+
+  /** 非第一页清空后必须回到第一页读取新的清空事件。 */
+  it('从非第一页清空后请求第一页', async () => {
+    const actor = userEvent.setup()
+    render(<SystemAuditPage />)
+    await screen.findByText('新成员')
+    await actor.click(screen.getByRole('button', { name: '下一页' }))
+    await waitFor(() => expect(mockedPageLogs).toHaveBeenLastCalledWith({ pageNo: 2, pageSize: 20 }))
+
+    await actor.click(screen.getByRole('button', { name: '清空系统审计' }))
+    await actor.type(screen.getByLabelText('当前密码'), 'Current-Password')
+    await actor.click(screen.getByRole('button', { name: '确认清空' }))
+
+    await waitFor(() => expect(mockedPageLogs).toHaveBeenLastCalledWith({ pageNo: 1, pageSize: 20 }))
+    expect(await screen.findByText('共 21 条，第 1 / 2 页')).toBeInTheDocument()
+  })
+
+  /** 清空失败必须留在 AlertDialog 内展示服务端错误。 */
+  it('在清空确认框内展示写操作失败', async () => {
+    const actor = userEvent.setup()
+    mockedClearLogs.mockRejectedValueOnce(new Error('当前密码错误'))
+    render(<SystemAuditPage />)
+    await screen.findByText('新成员')
+
+    await actor.click(screen.getByRole('button', { name: '清空系统审计' }))
+    await actor.type(screen.getByLabelText('当前密码'), 'Wrong-Password')
+    await actor.click(screen.getByRole('button', { name: '确认清空' }))
+
+    const alertDialog = screen.getByRole('alertdialog')
+    expect(await within(alertDialog).findByText('当前密码错误')).toBeInTheDocument()
   })
 })
