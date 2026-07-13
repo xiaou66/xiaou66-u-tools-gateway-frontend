@@ -5,9 +5,12 @@ import { apiDelete, apiGet, apiPost, apiPut } from '@/shared/api/http'
 import type {
   AiMcpAccessToken,
   AiMcpAccessTokenCreateRequest,
+  AdminMcpAccessToken,
+  AdminMcpAccessTokenPageRequest,
   CreatedMcpAccessToken,
   McpTokenCreateProjectOption,
 } from '@/features/ai-config/types'
+import type { PageResult } from '@/shared/api/types'
 
 /**
  * 查询当前用户的 MCP Token 元数据。
@@ -44,4 +47,14 @@ export function disableMcpToken(id: number): Promise<boolean> {
  */
 export function deleteMcpToken(id: number): Promise<boolean> {
   return apiDelete('/app/ai/mcp-tokens/delete', { query: { id } })
+}
+
+/** 查询全部用户的 MCP Token 安全元数据分页。 */
+export function pageAllMcpTokens(query: AdminMcpAccessTokenPageRequest): Promise<PageResult<AdminMcpAccessToken>> {
+  return apiGet('/admin/ai/mcp-tokens/page-all', query)
+}
+
+/** 禁用任意用户的 MCP Token，不提供删除、编辑或明文读取能力。 */
+export function disableAnyMcpToken(id: number): Promise<boolean> {
+  return apiPut(`/admin/ai/mcp-tokens/disable-any?id=${id}`)
 }

@@ -45,7 +45,7 @@ flowchart LR
   A --> G["结果：守卫决定登录、改密、业务页或 403"]
   B -->|"code=401"| X["状态：清除 Token、身份和上一有权页面"]
   X --> L["结果：进入登录页"]
-  B -->|"code=403"| R["状态：保留 Token，并重新请求 /auth/me"]
+  B -->|"code=403"| R["状态：保留 Token，并重新请求 /admin/system/auth/me"]
   R --> A
   W["来源：窗口重新获得焦点"] --> R
 ```

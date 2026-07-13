@@ -4,7 +4,7 @@
  * 该文件用单一权限身份渲染真实页面，锁定每个写入口只依赖自己的权限码；
  * 查询、查看工具等基础读操作不随写权限消失。
  */
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuth } from '@/features/auth/useAuth'
@@ -13,7 +13,7 @@ import { pageProjects } from '@/features/ai-config/api/projects'
 import { pageScenarios } from '@/features/ai-config/api/scenarios'
 import { pageCapabilities } from '@/features/ai-config/api/capabilities'
 import { pageMcpServers } from '@/features/ai-config/api/mcpServers'
-import { listInstalledSkills } from '@/features/ai-config/api/skillDrafts'
+import { createSkillDraft, listInstalledSkills, publishSkillDraft } from '@/features/ai-config/api/skillDrafts'
 import { listSkillSourceEntries, listSkillSources } from '@/features/ai-config/api/skillSources'
 import { ProjectsPage } from './projects/ProjectsPage'
 import { ScenariosPage } from './scenarios/ScenariosPage'
@@ -50,7 +50,11 @@ vi.mock('@/features/ai-config/api/mcpServers', () => ({
   updateMcpServer: vi.fn(),
   updateMcpServerStatus: vi.fn(),
 }))
-vi.mock('@/features/ai-config/api/skillDrafts', () => ({ listInstalledSkills: vi.fn() }))
+vi.mock('@/features/ai-config/api/skillDrafts', () => ({
+  createSkillDraft: vi.fn(),
+  listInstalledSkills: vi.fn(),
+  publishSkillDraft: vi.fn(),
+}))
 vi.mock('@/features/ai-config/api/skillSources', () => ({
   applySkillSourceUpdate: vi.fn(),
   checkSkillSourceUpdate: vi.fn(),
@@ -81,6 +85,7 @@ function expectOnlyAction(expected: string, allActions: string[]) {
 
 describe('AI 配置页逐动作权限', () => {
   beforeEach(() => {
+    vi.clearAllMocks()
     permissions = []
     vi.stubGlobal('ResizeObserver', class {
       /** 测试环境不需要监听布局尺寸。 */
@@ -125,6 +130,8 @@ describe('AI 配置页逐动作权限', () => {
       previousSnapshotId: 1,
       status: 1,
     }])
+    vi.mocked(createSkillDraft).mockResolvedValue(77)
+    vi.mocked(publishSkillDraft).mockResolvedValue(3)
   })
 
   it.each([
@@ -214,6 +221,47 @@ describe('AI 配置页逐动作权限', () => {
     await userEvent.setup().click(await screen.findByRole('radio', { name: '运行态 Skills' }))
     await waitFor(() => expect(listInstalledSkills).toHaveBeenCalled())
 
-    expectOnlyAction(action, ['编辑目录', '回退'])
+    expectOnlyAction(action, ['编辑目录', '回退', '发布草稿'])
   })
+
+  /** 发布权限只为 CUSTOM Skill 开放，并串联草稿创建、确认发布和列表刷新。 */
+  it('仅发布权限可确认发布 CUSTOM Skill 草稿', async () => {
+    usePermissions([PERMISSIONS.AI_SKILL_PUBLISH])
+    vi.mocked(listInstalledSkills).mockResolvedValue([
+      { id: 6, skillKey: 'synced', name: '同步 Skill', originType: 'SYNCED', snapshotId: 2, status: 1 },
+      { id: 7, skillKey: 'custom', name: '自建 Skill', originType: 'CUSTOM', snapshotId: 4, status: 1 },
+    ])
+    const actor = userEvent.setup()
+    render(<SkillsPage />)
+    await actor.click(await screen.findByRole('radio', { name: '运行态 Skills' }))
+    const customRow = await screen.findByRole('row', { name: /自建 Skill/ })
+    const syncedRow = screen.getByRole('row', { name: /同步 Skill/ })
+
+    expect(within(customRow).getByRole('button', { name: '发布草稿' })).toBeInTheDocument()
+    expect(within(syncedRow).queryByRole('button', { name: '发布草稿' })).not.toBeInTheDocument()
+    await actor.click(within(customRow).getByRole('button', { name: '发布草稿' }))
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveTextContent('发布会切换当前运行态快照')
+    await actor.click(within(dialog).getByRole('button', { name: '确认发布' }))
+
+    await waitFor(() => expect(createSkillDraft).toHaveBeenCalledWith({ installedSkillId: 7 }))
+    expect(publishSkillDraft).toHaveBeenCalledWith(77)
+    await waitFor(() => expect(listInstalledSkills).toHaveBeenCalledTimes(2))
+  })
+
+  /** 编辑和回滚权限不得隐式获得 CUSTOM 发布能力。 */
+  it.each([PERMISSIONS.AI_SKILL_EDIT, PERMISSIONS.AI_SKILL_ROLLBACK])(
+    '运行态权限 %s 不显示发布入口',
+    async (permission) => {
+      usePermissions([permission])
+      vi.mocked(listInstalledSkills).mockResolvedValue([
+        { id: 7, skillKey: 'custom', name: '自建 Skill', originType: 'CUSTOM', snapshotId: 4, previousSnapshotId: 3, status: 1 },
+      ])
+      render(<SkillsPage />)
+      await userEvent.setup().click(await screen.findByRole('radio', { name: '运行态 Skills' }))
+      await screen.findByText('自建 Skill')
+
+      expect(screen.queryByRole('button', { name: '发布草稿' })).not.toBeInTheDocument()
+    },
+  )
 })

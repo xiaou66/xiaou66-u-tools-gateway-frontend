@@ -9,7 +9,7 @@ import { GitBranchPlus, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { PERMISSIONS } from '@/features/auth/permissions'
 import { useAuth } from '@/features/auth/useAuth'
-import { listInstalledSkills } from '@/features/ai-config/api/skillDrafts'
+import { createSkillDraft, listInstalledSkills, publishSkillDraft } from '@/features/ai-config/api/skillDrafts'
 import {
   applySkillSourceUpdate,
   checkSkillSourceUpdate,
@@ -21,6 +21,16 @@ import {
 import { ResourcePageShell } from '@/features/ai-config/components/ResourcePageShell'
 import type { ImportGithubSkillSourceRequest, InstalledSkill, SkillEntry, SkillSource, SkillSourceDiff } from '@/features/ai-config/types'
 import { Segmented } from '@/shared/components/common/segmented'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/shared/components/ui/alert-dialog'
 import { Button } from '@/shared/components/ui/button'
 import { useSingleLoading } from '@/shared/hooks/useLoading'
 import { InstalledSkillPanel } from './components/InstalledSkillPanel'
@@ -220,6 +230,8 @@ export function SkillsPage() {
   const [view, setView] = useState<SkillView>('sources')
   const [sourceDialogOpen, setSourceDialogOpen] = useState(false)
   const [sourceForm, setSourceForm] = useState<ImportGithubSkillSourceRequest>(emptySourceForm)
+  const [publishingSkill, setPublishingSkill] = useState<InstalledSkill | null>(null)
+  const [publishing, setPublishing] = useState(false)
   const collections = useSkillCollections(view)
   const activity = useSkillSourceActivity()
   const updates = useSkillUpdateActions(collections, activity)
@@ -228,6 +240,7 @@ export function SkillsPage() {
   const canApplyUpdate = hasPermission(PERMISSIONS.AI_SKILL_APPLY_UPDATE)
   const canEdit = hasPermission(PERMISSIONS.AI_SKILL_EDIT)
   const canRollback = hasPermission(PERMISSIONS.AI_SKILL_ROLLBACK)
+  const canPublish = hasPermission(PERMISSIONS.AI_SKILL_PUBLISH)
 
   /** 导入来源后关闭弹窗并刷新来源视图。 */
   const submitSourceForm = useCallback(async () => {
@@ -251,6 +264,23 @@ export function SkillsPage() {
       await collections.loadInstalledSkills()
     } catch (err) {
       toast.error(errorMessage(err, '回退运行态 Skill 失败'))
+    }
+  }
+
+  /** 创建或复用 CUSTOM 活跃草稿，确认后发布并刷新运行态快照。 */
+  const publishCustomSkill = async () => {
+    if (!publishingSkill || publishingSkill.originType !== 'CUSTOM' || !canPublish) return
+    setPublishing(true)
+    try {
+      const draftId = await createSkillDraft({ installedSkillId: publishingSkill.id })
+      await publishSkillDraft(draftId)
+      setPublishingSkill(null)
+      toast.success('CUSTOM Skill 已发布。')
+      await collections.loadInstalledSkills()
+    } catch (err) {
+      toast.error(errorMessage(err, '发布 CUSTOM Skill 失败'))
+    } finally {
+      setPublishing(false)
     }
   }
 
@@ -284,9 +314,10 @@ export function SkillsPage() {
       {view === 'installed' && <InstalledSkillPanel
         skills={collections.installedSkills}
         loading={collections.installedLoading}
-        actions={{ edit: canEdit, rollback: canRollback }}
+        actions={{ edit: canEdit, rollback: canRollback, publish: canPublish }}
         onEditDirectory={(skill) => toast.info(`${skill.name} 的目录编辑入口已定位；下一步会接文件树和 Monaco 编辑器。`)}
         onRollback={(skill) => void rollbackInstalledSkill(skill)}
+        onPublish={setPublishingSkill}
       />}
       <SkillSourceImportDialog
         open={sourceDialogOpen}
@@ -296,6 +327,12 @@ export function SkillsPage() {
         onFormChange={setSourceForm}
         onSubmit={submitSourceFormWithLoading}
       />
+      <AlertDialog open={Boolean(publishingSkill)} onOpenChange={(open) => { if (!open && !publishing) setPublishingSkill(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader><AlertDialogTitle>确认发布 CUSTOM Skill？</AlertDialogTitle><AlertDialogDescription>发布会切换当前运行态快照，并立即影响后续运行时清单。请求只引用已安装 Skill，不传输草稿文件内容。</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel disabled={publishing}>取消</AlertDialogCancel><AlertDialogAction disabled={publishing} onClick={(event) => { event.preventDefault(); void publishCustomSkill() }}>确认发布</AlertDialogAction></AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </ResourcePageShell>
   )
 }

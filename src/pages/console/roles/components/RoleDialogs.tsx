@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react'
 import type { PermissionDomainGroup } from '@/features/system-access/permissionCatalog'
 import { groupPermissions } from '@/features/system-access/permissionCatalog'
+import { toggleSelectedId } from '@/features/system-access/selection'
 import type { SystemPermission, SystemRole, SystemRoleCreateRequest, SystemRolePermissionsRequest } from '@/features/system-access/types'
 import { Alert, AlertDescription } from '@/shared/components/ui/alert'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/shared/components/ui/alert-dialog'
@@ -103,7 +104,7 @@ type PermissionDomainCheckboxesProps = { /** 权限领域。 */ group: Permissio
 /** 渲染一个领域内按资源划分的权限复选框。 */
 function PermissionDomainCheckboxes({ group, selected, onChange }: PermissionDomainCheckboxesProps) {
   return (
-    <FieldSet><FieldLegend>{group.label}</FieldLegend>{group.resources.map((resource) => <section key={resource.resource} className="flex flex-col gap-3"><h3 className="text-sm font-medium text-muted-foreground">{resource.label}</h3>{resource.permissions.map((permission) => <Field key={permission.id} orientation="horizontal"><Checkbox id={`permission-${permission.id}`} checked={selected.includes(permission.id)} onCheckedChange={(checked) => onChange(toggleId(selected, permission.id, checked === true))} /><FieldContent><FieldLabel htmlFor={`permission-${permission.id}`}><FieldTitle>{permission.name}</FieldTitle></FieldLabel><FieldDescription>{permission.description}<code className="mt-1 block text-xs">{permission.code}</code></FieldDescription></FieldContent></Field>)}</section>)}</FieldSet>
+    <FieldSet><FieldLegend>{group.label}</FieldLegend>{group.resources.map((resource) => <section key={resource.resource} className="flex flex-col gap-3"><h3 className="text-sm font-medium text-muted-foreground">{resource.label}</h3>{resource.permissions.map((permission) => <Field key={permission.id} orientation="horizontal"><Checkbox id={`permission-${permission.id}`} checked={selected.includes(permission.id)} onCheckedChange={(checked) => onChange(toggleSelectedId(selected, permission.id, checked === true))} /><FieldContent><FieldLabel htmlFor={`permission-${permission.id}`}><FieldTitle>{permission.name}</FieldTitle></FieldLabel><FieldDescription>{permission.description}<code className="mt-1 block text-xs">{permission.code}</code></FieldDescription></FieldContent></Field>)}</section>)}</FieldSet>
   )
 }
 
@@ -116,9 +117,4 @@ export function RoleDangerDialog({ role, action, error, onClose, onConfirm }: Ro
   return (
     <AlertDialog open={Boolean(role && action)} onOpenChange={(open) => { if (!open) onClose() }}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>确认{verb}角色？</AlertDialogTitle><AlertDialogDescription>{action === 'delete' ? '角色删除后无法恢复，仅已禁用且无关联用户的自定义角色可删除。' : `${verb}后将${verb === '禁用' ? '立即停止' : '重新开始'}贡献权限，用户关系保持不变。`}</AlertDialogDescription></AlertDialogHeader>{error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}<AlertDialogFooter><AlertDialogCancel>取消</AlertDialogCancel><AlertDialogAction variant={verb === '启用' ? 'default' : 'destructive'} onClick={(event) => { event.preventDefault(); void onConfirm() }}>确认{verb}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   )
-}
-
-/** 切换权限 ID 集合中的单项。 */
-function toggleId(ids: number[], id: number, checked: boolean): number[] {
-  return checked ? [...ids, id] : ids.filter((item) => item !== id)
 }

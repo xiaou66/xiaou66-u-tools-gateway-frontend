@@ -3,6 +3,8 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { KeyRound, Plus } from 'lucide-react'
+import { PERMISSIONS } from '@/features/auth/permissions'
+import { useAuth } from '@/features/auth/useAuth'
 import {
   deleteMcpToken,
   disableMcpToken,
@@ -18,8 +20,13 @@ import type {
 } from '@/features/ai-config/types'
 import { STATUS_ENABLE } from '@/features/ai-config/types'
 import { Button } from '@/shared/components/ui/button'
+import { Segmented } from '@/shared/components/common/segmented'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/components/ui/table'
 import { McpTokenCreateDialog, type McpTokenForm } from './components/McpTokenCreateDialog'
+import { McpTokenAdminPanel } from './components/McpTokenAdminPanel'
+
+/** MCP Token 页面视图。 */
+type McpTokenView = 'mine' | 'all'
 
 const emptyForm: McpTokenForm = {
   name: '',
@@ -29,6 +36,9 @@ const emptyForm: McpTokenForm = {
  * 渲染当前用户 MCP Token 管理页。
  */
 export function McpTokensPage() {
+  const auth = useAuth()
+  const canManageAll = auth.hasPermission(PERMISSIONS.AI_MCP_TOKEN_MANAGE_ALL)
+  const [view, setView] = useState<McpTokenView>('mine')
   const [tokens, setTokens] = useState<AiMcpAccessToken[]>([])
   const [createOptions, setCreateOptions] = useState<McpTokenCreateProjectOption[]>([])
   const [form, setForm] = useState<McpTokenForm>(emptyForm)
@@ -95,14 +105,16 @@ export function McpTokensPage() {
   return (
     <ResourcePageShell
       title="MCP Token"
-      description="维护当前用户用于本地 MCP 客户端连接 Gateway 的访问令牌。"
+      description={view === 'mine' ? '维护当前用户用于本地 MCP 客户端连接 Gateway 的访问令牌。' : '查看全部用户 Token 的安全元数据并执行受控禁用。'}
       actions={
-        <Button onClick={openCreate}>
+        view === 'mine' ? <Button onClick={openCreate}>
           <Plus data-icon="inline-start" />
           创建 Token
-        </Button>
+        </Button> : undefined
       }
     >
+      {canManageAll && <div className="border-b border-border p-4"><Segmented value={view} options={[{ label: '我的 Token', value: 'mine' }, { label: '全部 Token', value: 'all' }]} onChange={setView} ariaLabel="MCP Token 管理视图" /></div>}
+      {view === 'all' && canManageAll ? <McpTokenAdminPanel /> : <>
       {error && <div className="border-b border-border px-4 py-3 text-sm text-destructive">{error}</div>}
       <div className="flex flex-col gap-3 p-4">
         <Table>
@@ -177,6 +189,7 @@ export function McpTokensPage() {
         onCreated={setCreated}
         onRefresh={loadData}
       />
+      </>}
     </ResourcePageShell>
   )
 }

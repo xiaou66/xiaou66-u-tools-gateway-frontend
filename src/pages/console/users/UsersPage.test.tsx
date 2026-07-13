@@ -19,6 +19,7 @@ import {
 import { pageRoles } from '@/features/system-access/api/roles'
 import type { SystemRole, SystemUser } from '@/features/system-access/types'
 import { ApiError } from '@/shared/api/types'
+import { ExpectedErrorBoundary } from '@/test/ExpectedErrorBoundary'
 import { UsersPage } from './UsersPage'
 
 vi.mock('@/features/auth/useAuth', () => ({ useAuth: vi.fn() }))
@@ -243,5 +244,55 @@ describe('UsersPage', () => {
       authorizationVersion: 5,
       roleIds: [11],
     }))
+  })
+
+  /** 只有用户读权限时不得请求角色目录，用户主列表仍可正常加载。 */
+  it('最小用户读权限不请求角色目录', async () => {
+    const permissions = ['system:user:read']
+    mockedUseAuth.mockReturnValue({
+      identity: { token: null, user: { id: 1, username: 'reader', displayName: '只读用户' }, roles: [], permissions, mustChangePassword: false },
+      hasPermission: (code: string) => permissions.includes(code),
+    } as unknown as ReturnType<typeof useAuth>)
+    render(<UsersPage />)
+
+    expect(await screen.findByText('member')).toBeInTheDocument()
+    expect(mockedPageRoles).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: '分配 member 角色' })).not.toBeInTheDocument()
+  })
+
+  /** 无角色读权限时仍可创建不带角色的用户，且不渲染角色选择。 */
+  it('无角色读权限时创建无角色用户', async () => {
+    const permissions = ['system:user:read', 'system:user:create']
+    mockedUseAuth.mockReturnValue({
+      identity: { token: null, user: { id: 1, username: 'creator', displayName: '用户创建者' }, roles: [], permissions, mustChangePassword: false },
+      hasPermission: (code: string) => permissions.includes(code),
+    } as unknown as ReturnType<typeof useAuth>)
+    const actor = userEvent.setup()
+    render(<UsersPage />)
+
+    await actor.click(await screen.findByRole('button', { name: '创建用户' }))
+    expect(screen.queryByRole('checkbox', { name: '配置管理员' })).not.toBeInTheDocument()
+    await actor.type(screen.getByLabelText('用户名'), 'plain-member')
+    await actor.type(screen.getByLabelText('显示名称'), '普通成员')
+    await actor.click(screen.getByRole('button', { name: '确认创建' }))
+
+    await waitFor(() => expect(mockedCreateUser).toHaveBeenCalledWith({
+      username: 'plain-member',
+      displayName: '普通成员',
+      enabled: true,
+      roleIds: [],
+    }))
+    expect(mockedPageRoles).not.toHaveBeenCalled()
+  })
+
+  /** API 违反 Error 契约时必须抛给页面边界，不能展示默认伪错误。 */
+  it('非 Error 用户 API 异常抛出固定 TypeError', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    mockedPageUsers.mockRejectedValueOnce('invalid rejection')
+    render(<ExpectedErrorBoundary><UsersPage /></ExpectedErrorBoundary>)
+
+    expect(await screen.findByText('TypeError:用户管理 API 边界收到非 Error 异常')).toBeInTheDocument()
+    expect(screen.queryByText('加载用户失败')).not.toBeInTheDocument()
+    consoleError.mockRestore()
   })
 })

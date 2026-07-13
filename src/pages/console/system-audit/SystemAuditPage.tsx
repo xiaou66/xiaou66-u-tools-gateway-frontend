@@ -33,11 +33,19 @@ function useSystemAuditPage() {
   const [data, setData] = useState<PageResult<SystemAuditLog>>({ list: [], total: 0 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [boundaryError, setBoundaryError] = useState<TypeError | null>(null)
   const [detailId, setDetailId] = useState<number | null>(null)
   const [detail, setDetail] = useState<SystemAuditLog | null>(null)
   const [detailError, setDetailError] = useState('')
   const [clearOpen, setClearOpen] = useState(false)
   const [clearError, setClearError] = useState('')
+
+  /** 将违反 API Error 契约的拒绝转交 React 错误边界。 */
+  const apiErrorMessage = useCallback((reason: unknown): string | null => {
+    if (reason instanceof Error) return reason.message
+    setBoundaryError(new TypeError('系统审计 API 边界收到非 Error 异常'))
+    return null
+  }, [])
 
   /** 读取当前服务端分页。 */
   const loadPage = useCallback(async () => {
@@ -45,17 +53,23 @@ function useSystemAuditPage() {
     setError('')
     const request: SystemAuditPageRequest = { pageNo, pageSize: PAGE_SIZE, ...filters }
     try { setData(await pageSystemAuditLogs(request)) }
-    catch (reason) { setError(errorMessage(reason, '加载系统审计失败')) }
+    catch (reason) {
+      const message = apiErrorMessage(reason)
+      if (message !== null) setError(message)
+    }
     finally { setLoading(false) }
-  }, [filters, pageNo])
+  }, [apiErrorMessage, filters, pageNo])
 
   useEffect(() => { void loadPage() }, [loadPage])
   useEffect(() => {
     if (!detailId) { setDetail(null); setDetailError(''); return }
     setDetail(null)
     setDetailError('')
-    void getSystemAuditLog(detailId).then(setDetail).catch((reason: unknown) => setDetailError(errorMessage(reason, '加载系统审计详情失败')))
-  }, [detailId])
+    void getSystemAuditLog(detailId).then(setDetail).catch((reason: unknown) => {
+      const message = apiErrorMessage(reason)
+      if (message !== null) setDetailError(message)
+    })
+  }, [apiErrorMessage, detailId])
 
   /** 应用筛选后返回第一页。 */
   const applyFilters = (next: SystemAuditFiltersValue) => { setPageNo(1); setFilters(next) }
@@ -70,7 +84,8 @@ function useSystemAuditPage() {
       else setPageNo(1)
       toast.success('系统审计已清空')
     } catch (reason) {
-      setClearError(errorMessage(reason, '清空系统审计失败'))
+      const message = apiErrorMessage(reason)
+      if (message !== null) setClearError(message)
     }
   }
 
@@ -79,12 +94,13 @@ function useSystemAuditPage() {
 
   /** 超级管理员角色和清空权限必须同时满足。 */
   const canClear = Boolean(auth.identity?.roles.includes(SUPER_ADMIN_ROLE) && auth.hasPermission(PERMISSIONS.SYSTEM_AUDIT_CLEAR))
-  return { pageNo, setPageNo, data, loading, error, detailId, setDetailId, detail, detailError, clearOpen, clearError, changeClearOpen, applyFilters, clearLogs, canClear }
+  return { pageNo, setPageNo, data, loading, error, boundaryError, detailId, setDetailId, detail, detailError, clearOpen, clearError, changeClearOpen, applyFilters, clearLogs, canClear }
 }
 
 /** 渲染系统操作审计管理页。 */
 export function SystemAuditPage() {
   const state = useSystemAuditPage()
+  if (state.boundaryError) throw state.boundaryError
   const pageCount = Math.max(1, Math.ceil(state.data.total / PAGE_SIZE))
   return (
     <section className="flex min-h-svh flex-col gap-5 p-6">
@@ -98,6 +114,3 @@ export function SystemAuditPage() {
     </section>
   )
 }
-
-/** 将未知错误转换为页面可见消息。 */
-function errorMessage(reason: unknown, fallback: string): string { return reason instanceof Error ? reason.message : fallback }

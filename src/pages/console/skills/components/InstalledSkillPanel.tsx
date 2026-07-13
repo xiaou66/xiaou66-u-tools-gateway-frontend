@@ -1,10 +1,10 @@
 /**
  * 运行态 Skill 面板。
  *
- * 面板展示已经安装并可下发给 Runtime 的 Skill，目录编辑器入口先在这里暴露，
- * 后续接入文件树和 Monaco 后复用同一个入口。
+ * 面板展示已经安装并可下发给 Runtime 的 Skill，并按来源类型与独立权限码
+ * 裁剪编辑、发布和回滚动作。
  */
-import { Code2, RotateCcw } from 'lucide-react'
+import { Code2, RotateCcw, Upload } from 'lucide-react'
 import type { InstalledSkill } from '@/features/ai-config/types'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
@@ -25,18 +25,22 @@ export type InstalledSkillPanelProps = {
     edit: boolean
     /** 是否可回滚运行态 Skill。 */
     rollback: boolean
+    /** 是否可发布 CUSTOM Skill 草稿。 */
+    publish: boolean
   }
   /** 编辑目录入口回调。 */
   onEditDirectory: (skill: InstalledSkill) => void
   /** 回退回调。 */
   onRollback: (skill: InstalledSkill) => void
+  /** 打开 CUSTOM 草稿发布确认。 */
+  onPublish: (skill: InstalledSkill) => void
 }
 
 /**
  * 渲染运行态 Skill 面板。
  */
-export function InstalledSkillPanel({ skills, loading, actions, onEditDirectory, onRollback }: InstalledSkillPanelProps) {
-  const showActions = actions.edit || actions.rollback
+export function InstalledSkillPanel({ skills, loading, actions, onEditDirectory, onRollback, onPublish }: InstalledSkillPanelProps) {
+  const showActions = actions.edit || actions.rollback || actions.publish
   return (
     <div className="flex flex-col gap-3 p-4">
       <Table>
@@ -82,6 +86,10 @@ export function InstalledSkillPanel({ skills, loading, actions, onEditDirectory,
                       <RotateCcw data-icon="inline-start" />
                       回退
                     </Button>}
+                    {actions.publish && skill.originType === 'CUSTOM' && <Button variant="outline" size="sm" onClick={() => onPublish(skill)}>
+                      <Upload data-icon="inline-start" />
+                      发布草稿
+                    </Button>}
                   </div>
                 </TableCell>}
               </TableRow>
@@ -89,7 +97,7 @@ export function InstalledSkillPanel({ skills, loading, actions, onEditDirectory,
           )}
         </TableBody>
       </Table>
-      <p className="text-xs text-muted-foreground">目录编辑入口已预留；SYNCED 保存为 override，CUSTOM 保存为 draft 后发布。</p>
+      <p className="text-xs text-muted-foreground">CUSTOM Skill 可发布草稿切换运行态快照；SYNCED Skill 不提供草稿发布。</p>
     </div>
   )
 }

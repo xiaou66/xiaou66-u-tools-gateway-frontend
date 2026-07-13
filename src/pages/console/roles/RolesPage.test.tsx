@@ -12,6 +12,7 @@ import { listPermissions } from '@/features/system-access/api/permissions'
 import { createRole, deleteRole, pageRoles, syncRolePermissions, updateRole, updateRoleStatus } from '@/features/system-access/api/roles'
 import type { SystemPermission, SystemRole } from '@/features/system-access/types'
 import { ApiError } from '@/shared/api/types'
+import { ExpectedErrorBoundary } from '@/test/ExpectedErrorBoundary'
 import { RolesPage } from './RolesPage'
 
 vi.mock('@/features/auth/useAuth', () => ({ useAuth: vi.fn() }))
@@ -69,7 +70,7 @@ function permission(overrides: Partial<SystemPermission> = {}): SystemPermission
 describe('RolesPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    const permissions = ['system:user:read', 'system:role:read', 'system:role:create', 'system:role:update', 'system:role:update-status', 'system:role:delete', 'system:role:assign-permission']
+    const permissions = ['system:user:read', 'system:permission:read', 'system:role:read', 'system:role:create', 'system:role:update', 'system:role:update-status', 'system:role:delete', 'system:role:assign-permission']
     mockedUseAuth.mockReturnValue({
       identity: {
         token: null,
@@ -213,5 +214,30 @@ describe('RolesPage', () => {
     await actor.click(screen.getByRole('button', { name: '配置 support 权限' }))
     await actor.click(screen.getByRole('button', { name: '保存权限' }))
     await waitFor(() => expect(mockedSyncPermissions).toHaveBeenLastCalledWith({ id: 20, authorizationVersion: 8, permissionIds: [101] }))
+  })
+
+  /** 只有角色读权限时不得请求权限目录，角色主列表仍可正常加载。 */
+  it('最小角色读权限不请求权限目录', async () => {
+    const permissions = ['system:role:read']
+    mockedUseAuth.mockReturnValue({
+      identity: { token: null, user: { id: 8, username: 'reader', displayName: '角色读者' }, roles: [], permissions, mustChangePassword: false },
+      hasPermission: (code: string) => permissions.includes(code),
+    } as unknown as ReturnType<typeof useAuth>)
+    render(<RolesPage />)
+
+    expect(await screen.findByText('support')).toBeInTheDocument()
+    expect(mockedListPermissions).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: '配置 support 权限' })).not.toBeInTheDocument()
+  })
+
+  /** API 违反 Error 契约时必须抛给页面边界，不能展示默认伪错误。 */
+  it('非 Error 角色 API 异常抛出固定 TypeError', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    mockedPageRoles.mockRejectedValueOnce('invalid rejection')
+    render(<ExpectedErrorBoundary><RolesPage /></ExpectedErrorBoundary>)
+
+    expect(await screen.findByText('TypeError:角色管理 API 边界收到非 Error 异常')).toBeInTheDocument()
+    expect(screen.queryByText('加载角色失败')).not.toBeInTheDocument()
+    consoleError.mockRestore()
   })
 })

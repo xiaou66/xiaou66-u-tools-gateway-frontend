@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from 'react'
 import { Copy } from 'lucide-react'
+import { toggleSelectedId } from '@/features/system-access/selection'
 import type { SystemRole, SystemUser, SystemUserCreateRequest, SystemUserRolesRequest } from '@/features/system-access/types'
 import { Alert, AlertDescription } from '@/shared/components/ui/alert'
 import {
@@ -165,7 +166,7 @@ function RoleCheckboxes({ roles, selected, onChange }: RoleCheckboxesProps) {
       <FieldLegend variant="label">角色</FieldLegend>
       {roles.map((role) => (
         <Field key={role.id} orientation="horizontal" data-disabled={!role.enabled}>
-          <Checkbox id={`role-${role.id}`} checked={selected.includes(role.id)} disabled={!role.enabled} onCheckedChange={(checked) => onChange(toggleId(selected, role.id, checked === true))} />
+          <Checkbox id={`role-${role.id}`} checked={selected.includes(role.id)} disabled={!role.enabled} onCheckedChange={(checked) => onChange(toggleSelectedId(selected, role.id, checked === true))} />
           <FieldContent><FieldLabel htmlFor={`role-${role.id}`}>{role.name}</FieldLabel><FieldDescription>{role.description || role.code}</FieldDescription></FieldContent>
         </Field>
       ))}
@@ -221,11 +222,6 @@ export function TemporaryPasswordDialog({ password, onClose }: TemporaryPassword
       </DialogContent>
     </Dialog>
   )
-}
-
-/** 切换集合中的单个数字 ID。 */
-function toggleId(ids: number[], id: number, checked: boolean): number[] {
-  return checked ? [...ids, id] : ids.filter((item) => item !== id)
 }
 
 /** 判断本次选择是否改变超级管理员角色。 */

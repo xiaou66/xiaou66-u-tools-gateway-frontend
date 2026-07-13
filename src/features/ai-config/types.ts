@@ -278,6 +278,43 @@ export type AiMcpAccessToken = {
 }
 
 /**
+ * 全局 MCP Access Token 管理元数据。
+ *
+ * 该类型严格排除明文 Token、摘要和外部凭据，只允许管理员查看禁用决策所需
+ * 的归属、绑定、状态与使用时间信息。
+ */
+export type AdminMcpAccessToken = {
+  /** Token 主键。 */
+  id: number
+  /** Token 所属用户主键。 */
+  userId: number
+  /** Token 展示名称。 */
+  name: string
+  /** 绑定项目主键。 */
+  projectId: number
+  /** 可选绑定场景主键。 */
+  scenarioId?: number
+  /** 当前启用状态。 */
+  status: CommonStatus
+  /** 可选过期时间。 */
+  expiresAt?: string
+  /** 最近一次使用时间。 */
+  lastUsedTime?: string
+  /** 最近一次来源 IP。 */
+  lastUsedIp?: string
+  /** Token 创建时间。 */
+  createTime: string
+}
+
+/** 全局 MCP Token 服务端分页筛选。 */
+export type AdminMcpAccessTokenPageRequest = PageParam & {
+  /** 可选所属用户主键。 */
+  userId?: number
+  /** 可选启用状态。 */
+  status?: CommonStatus
+}
+
+/**
  * 创建用户 MCP Access Token 请求。
  */
 export type AiMcpAccessTokenCreateRequest = {

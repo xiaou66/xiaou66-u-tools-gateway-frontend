@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuth } from '@/features/auth/useAuth'
 import { clearSystemAuditLogs, getSystemAuditLog, pageSystemAuditLogs } from '@/features/system-access/api/systemAudit'
 import type { SystemAuditLog } from '@/features/system-access/types'
+import { ExpectedErrorBoundary } from '@/test/ExpectedErrorBoundary'
 import { SystemAuditPage } from './SystemAuditPage'
 
 vi.mock('@/features/auth/useAuth', () => ({ useAuth: vi.fn() }))
@@ -168,5 +169,16 @@ describe('SystemAuditPage', () => {
 
     const alertDialog = screen.getByRole('alertdialog')
     expect(await within(alertDialog).findByText('当前密码错误')).toBeInTheDocument()
+  })
+
+  /** API 违反 Error 契约时必须抛给页面边界，不能展示默认伪错误。 */
+  it('非 Error 审计 API 异常抛出固定 TypeError', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    mockedPageLogs.mockRejectedValueOnce('invalid rejection')
+    render(<ExpectedErrorBoundary><SystemAuditPage /></ExpectedErrorBoundary>)
+
+    expect(await screen.findByText('TypeError:系统审计 API 边界收到非 Error 异常')).toBeInTheDocument()
+    expect(screen.queryByText('加载系统审计失败')).not.toBeInTheDocument()
+    consoleError.mockRestore()
   })
 })

@@ -54,12 +54,25 @@ function useUsersPage() {
   const [roles, setRoles] = useState<SystemRole[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [boundaryError, setBoundaryError] = useState<TypeError | null>(null)
   const [modalError, setModalError] = useState('')
+  const [rolesReady, setRolesReady] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
   const [editing, setEditing] = useState<SystemUser | null>(null)
   const [assigning, setAssigning] = useState<SystemUser | null>(null)
   const [danger, setDanger] = useState<DangerState>(null)
   const [temporaryPassword, setTemporaryPassword] = useState<string | null>(null)
+  const canReadRoles = auth.hasPermission(PERMISSIONS.SYSTEM_ROLE_READ)
+  const canCreate = auth.hasPermission(PERMISSIONS.SYSTEM_USER_CREATE)
+  const canAssignRoles = auth.hasPermission(PERMISSIONS.SYSTEM_USER_ASSIGN_ROLE)
+  const needsRoleOptions = canReadRoles && (canCreate || canAssignRoles)
+
+  /** 将违反 API Error 契约的拒绝转交 React 错误边界。 */
+  const apiErrorMessage = useCallback((reason: unknown): string | null => {
+    if (reason instanceof Error) return reason.message
+    setBoundaryError(new TypeError('用户管理 API 边界收到非 Error 异常'))
+    return null
+  }, [])
 
   /** 读取当前用户分页，错误必须在页面可见。 */
   const loadUsers = useCallback(async () => {
@@ -68,18 +81,23 @@ function useUsersPage() {
     try {
       setData(await pageUsers({ pageNo, pageSize: PAGE_SIZE, ...filters }))
     } catch (reason) {
-      setError(errorMessage(reason, '加载用户失败'))
+      const message = apiErrorMessage(reason)
+      if (message !== null) setError(message)
     } finally {
       setLoading(false)
     }
-  }, [filters, pageNo])
+  }, [apiErrorMessage, filters, pageNo])
 
   useEffect(() => { void loadUsers() }, [loadUsers])
   useEffect(() => {
+    if (!needsRoleOptions) return
     void loadAllRoleOptions()
-      .then(setRoles)
-      .catch((reason: unknown) => setError(errorMessage(reason, '加载角色选项失败')))
-  }, [])
+      .then((nextRoles) => { setRoles(nextRoles); setRolesReady(true) })
+      .catch((reason: unknown) => {
+        const message = apiErrorMessage(reason)
+        if (message !== null) setError(message)
+      })
+  }, [apiErrorMessage, needsRoleOptions])
 
   /** 统一执行普通变更并刷新分页。 */
   const mutate = async (operation: () => Promise<unknown>, close: () => void) => {
@@ -91,7 +109,8 @@ function useUsersPage() {
       await loadUsers()
       toast.success('用户信息已更新')
     } catch (reason) {
-      const message = errorMessage(reason, '用户操作失败')
+      const message = apiErrorMessage(reason)
+      if (message === null) return
       if (reason instanceof ApiError && reason.code === 409) {
         close()
         await loadUsers()
@@ -113,7 +132,8 @@ function useUsersPage() {
       await loadUsers()
       toast.success('用户已创建')
     } catch (reason) {
-      setModalError(errorMessage(reason, '创建用户失败'))
+      const message = apiErrorMessage(reason)
+      if (message !== null) setModalError(message)
     }
   }
 
@@ -133,12 +153,16 @@ function useUsersPage() {
       await loadUsers()
       toast.success('密码已重置')
     } catch (reason) {
-      setModalError(errorMessage(reason, '重置密码失败'))
+      const message = apiErrorMessage(reason)
+      if (message !== null) setModalError(message)
     }
   }
 
   /** 非超级管理员不能选择超级管理员角色。 */
-  const assignableRoles = useMemo(() => auth.identity?.roles.includes(SUPER_ADMIN_ROLE) ? roles : roles.filter((role) => role.code !== SUPER_ADMIN_ROLE), [auth.identity?.roles, roles])
+  const assignableRoles = useMemo(() => {
+    if (!canReadRoles) return []
+    return auth.identity?.roles.includes(SUPER_ADMIN_ROLE) ? roles : roles.filter((role) => role.code !== SUPER_ADMIN_ROLE)
+  }, [auth.identity?.roles, canReadRoles, roles])
 
   /** 当前用户危险操作始终不可见，其余操作仍按权限码裁剪。 */
   const actionsFor = (user: SystemUser): UserRowActions => {
@@ -147,11 +171,11 @@ function useUsersPage() {
       edit: auth.hasPermission(PERMISSIONS.SYSTEM_USER_UPDATE),
       status: !isSelf && auth.hasPermission(PERMISSIONS.SYSTEM_USER_UPDATE_STATUS),
       resetPassword: !isSelf && auth.hasPermission(PERMISSIONS.SYSTEM_USER_RESET_PASSWORD),
-      assignRoles: !isSelf && auth.hasPermission(PERMISSIONS.SYSTEM_USER_ASSIGN_ROLE),
+      assignRoles: !isSelf && canReadRoles && canAssignRoles && rolesReady,
     }
   }
 
-  return { auth, pageNo, setPageNo, filters, setFilters, data, loading, error, modalError, setModalError, createOpen, setCreateOpen, editing, setEditing, assigning, setAssigning, danger, setDanger, temporaryPassword, setTemporaryPassword, assignableRoles, actionsFor, submitCreate, confirmDanger, mutate }
+  return { auth, pageNo, setPageNo, filters, setFilters, data, loading, error, boundaryError, modalError, setModalError, createOpen, setCreateOpen, editing, setEditing, assigning, setAssigning, danger, setDanger, temporaryPassword, setTemporaryPassword, assignableRoles, actionsFor, submitCreate, confirmDanger, mutate }
 }
 
 /** 渲染用户分页管理页。 */
@@ -159,6 +183,7 @@ export function UsersPage() {
   const state = useUsersPage()
   const [keyword, setKeyword] = useState('')
   const [enabled, setEnabled] = useState('all')
+  if (state.boundaryError) throw state.boundaryError
   const pageCount = Math.max(1, Math.ceil(state.data.total / PAGE_SIZE))
 
   /** 应用筛选时回到第一页。 */
@@ -185,11 +210,6 @@ export function UsersPage() {
       <TemporaryPasswordDialog password={state.temporaryPassword} onClose={() => state.setTemporaryPassword(null)} />
     </section>
   )
-}
-
-/** 将未知错误转换为明确中文消息。 */
-function errorMessage(reason: unknown, fallback: string): string {
-  return reason instanceof Error ? reason.message : fallback
 }
 
 /** 分页读取全部角色选项，避免多角色分配遗漏后续页。 */

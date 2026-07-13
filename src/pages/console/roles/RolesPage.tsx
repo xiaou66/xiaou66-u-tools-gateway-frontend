@@ -50,28 +50,45 @@ function useRolesPage() {
   const [permissionsReady, setPermissionsReady] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [boundaryError, setBoundaryError] = useState<TypeError | null>(null)
   const [modalError, setModalError] = useState('')
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<SystemRole | null>(null)
   const [permissionRole, setPermissionRole] = useState<SystemRole | null>(null)
   const [danger, setDanger] = useState<DangerState>(null)
+  const canReadPermissions = auth.hasPermission(PERMISSIONS.SYSTEM_PERMISSION_READ)
+  const canAssignPermissions = auth.hasPermission(PERMISSIONS.SYSTEM_ROLE_ASSIGN_PERMISSION)
+  const needsPermissionDirectory = canReadPermissions && canAssignPermissions
+
+  /** 将违反 API Error 契约的拒绝转交 React 错误边界。 */
+  const apiErrorMessage = useCallback((reason: unknown): string | null => {
+    if (reason instanceof Error) return reason.message
+    setBoundaryError(new TypeError('角色管理 API 边界收到非 Error 异常'))
+    return null
+  }, [])
 
   /** 读取当前角色分页。 */
   const loadRoles = useCallback(async () => {
     setLoading(true)
     setError('')
     try { setData(await pageRoles({ pageNo, pageSize: PAGE_SIZE, ...filters })) }
-    catch (reason) { setError(errorMessage(reason, '加载角色失败')) }
+    catch (reason) {
+      const message = apiErrorMessage(reason)
+      if (message !== null) setError(message)
+    }
     finally { setLoading(false) }
-  }, [filters, pageNo])
+  }, [apiErrorMessage, filters, pageNo])
 
   useEffect(() => { void loadRoles() }, [loadRoles])
   useEffect(() => {
+    if (!needsPermissionDirectory) return
     void listPermissions()
-      .then(setPermissions)
-      .catch((reason: unknown) => setError(errorMessage(reason, '加载权限目录失败')))
-      .finally(() => setPermissionsReady(true))
-  }, [])
+      .then((nextPermissions) => { setPermissions(nextPermissions); setPermissionsReady(true) })
+      .catch((reason: unknown) => {
+        const message = apiErrorMessage(reason)
+        if (message !== null) setError(message)
+      })
+  }, [apiErrorMessage, needsPermissionDirectory])
 
   /** 执行角色写操作并按需处理授权冲突。 */
   const mutate = async (operation: () => Promise<unknown>, close: () => void) => {
@@ -79,7 +96,8 @@ function useRolesPage() {
     setModalError('')
     try { await operation(); close(); await loadRoles(); toast.success('角色信息已更新') }
     catch (reason) {
-      const message = errorMessage(reason, '角色操作失败')
+      const message = apiErrorMessage(reason)
+      if (message === null) return
       if (reason instanceof ApiError && reason.code === 409) {
         close()
         await loadRoles()
@@ -107,7 +125,7 @@ function useRolesPage() {
   }
 
   /** 目录只包含当前操作者实时拥有的可授予权限。 */
-  const grantablePermissions = useMemo(() => permissions.filter((permission) => auth.hasPermission(permission.code)), [auth, permissions])
+  const grantablePermissions = useMemo(() => canReadPermissions ? permissions.filter((permission) => auth.hasPermission(permission.code)) : [], [auth, canReadPermissions, permissions])
   const grantablePermissionIds = useMemo(() => new Set(grantablePermissions.map((permission) => permission.id)), [grantablePermissions])
 
   /** 内置角色不允许写，越界角色不允许进入权限整体替换。 */
@@ -115,11 +133,11 @@ function useRolesPage() {
     edit: !role.builtIn && auth.hasPermission(PERMISSIONS.SYSTEM_ROLE_UPDATE),
     status: !role.builtIn && auth.hasPermission(PERMISSIONS.SYSTEM_ROLE_UPDATE_STATUS),
     delete: !role.builtIn && auth.hasPermission(PERMISSIONS.SYSTEM_ROLE_DELETE),
-    permissions: permissionsReady && !role.builtIn && auth.hasPermission(PERMISSIONS.SYSTEM_ROLE_ASSIGN_PERMISSION),
+    permissions: permissionsReady && needsPermissionDirectory && !role.builtIn,
     permissionsBlocked: role.permissionIds.some((id) => !grantablePermissionIds.has(id)),
   })
 
-  return { auth, pageNo, setPageNo, filters, setFilters, data, loading, error, modalError, setModalError, formOpen, setFormOpen, editing, setEditing, permissionRole, setPermissionRole, danger, setDanger, grantablePermissions, actionsFor, submitForm, confirmDanger, mutate }
+  return { auth, pageNo, setPageNo, filters, setFilters, data, loading, error, boundaryError, modalError, setModalError, formOpen, setFormOpen, editing, setEditing, permissionRole, setPermissionRole, danger, setDanger, grantablePermissions, actionsFor, submitForm, confirmDanger, mutate }
 }
 
 /** 渲染角色管理页。 */
@@ -127,6 +145,7 @@ export function RolesPage() {
   const state = useRolesPage()
   const [keyword, setKeyword] = useState('')
   const [enabled, setEnabled] = useState('all')
+  if (state.boundaryError) throw state.boundaryError
   const pageCount = Math.max(1, Math.ceil(state.data.total / PAGE_SIZE))
   /** 应用筛选并返回第一页。 */
   const search = () => { state.setPageNo(1); state.setFilters({ keyword: keyword.trim() || undefined, enabled: enabled === 'all' ? undefined : enabled === 'true' }) }
@@ -148,6 +167,3 @@ export function RolesPage() {
     </section>
   )
 }
-
-/** 将未知错误转换为页面可见消息。 */
-function errorMessage(reason: unknown, fallback: string): string { return reason instanceof Error ? reason.message : fallback }
