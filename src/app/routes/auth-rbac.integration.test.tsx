@@ -10,6 +10,7 @@ import { RouterProvider, createMemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from '@/features/auth/AuthProvider'
 import type { AuthIdentity } from '@/features/auth/types'
+import { useAuth } from '@/features/auth/useAuth'
 import { getToken, setToken } from '@/shared/api/token'
 import { appRoutes } from './router'
 
@@ -289,11 +290,18 @@ function protectedStep({ method, url, code, data, msg = '' }: ProtectedStepOptio
   }
 }
 
-/** 在真实 Provider 与应用路由下渲染指定深链。 */
+/** 在路由树外观察非敏感会话路径状态，避免重新登录掩盖 401 清理行为。 */
+function AuthPathObserver() {
+  const { lastAccessiblePath } = useAuth()
+  return <output aria-label="最近有权页面">{lastAccessiblePath ?? '无'}</output>
+}
+
+/** 在真实 Provider 下同时渲染安全观察者与应用路由。 */
 function renderApplication(path: string) {
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] })
   render(
     <AuthProvider>
+      <AuthPathObserver />
       <RouterProvider router={router} />
     </AuthProvider>,
   )
@@ -473,11 +481,13 @@ describe('认证与 RBAC 集成主链', () => {
 
     expect(await screen.findByRole('heading', { name: '项目页面' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '项目' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('最近有权页面')).toHaveTextContent('/console/projects'))
     await user.click(screen.getByRole('button', { name: '发起项目请求' }))
 
     expect(await screen.findByRole('heading', { name: '登录后台' })).toBeInTheDocument()
     await waitFor(() => expect(getToken() === null).toBe(true))
     expect(screen.queryByRole('navigation', { name: '控制台导航' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('最近有权页面')).toHaveTextContent(/^无$/)
 
     await user.type(screen.getByLabelText('用户名'), 'capability-operator')
     await user.type(screen.getByLabelText('密码'), LOGIN_PASSWORD)

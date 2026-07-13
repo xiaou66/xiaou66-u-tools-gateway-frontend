@@ -236,3 +236,54 @@ git diff --check
 - `parseJsonBody` 使用显式失败和固定脱敏错误，没有 fallback、默认返回或静默容错。
 - 401 用例真实经过统一 HTTP、Token、`AuthProvider`、认证 API、真实登录页、守卫、403 页面和返回策略；只 mock 业务正文。
 - 测试记录仍只保存 method 与 URL；密码、Token、非法 Body 和敏感哨兵不进入记录、快照、日志或错误消息。
+
+## 剩余 Important：直接观察 401 路径清理
+
+### 观察边界
+
+- 在测试根装配中新增 `AuthPathObserver`，始终挂载于真实 `AuthProvider` 内、`RouterProvider` 和路由守卫外。
+- 观察者调用真实 `useAuth`，只通过 `output` 渲染 `lastAccessiblePath` 的安全路径或“无”；不读取、不渲染 Token、用户、角色、权限或其他身份字段。
+- 旧用户进入项目页并通过守卫后，401 用例先直接断言观察值为 `/console/projects`，证明前置状态真实存在。
+- 业务 401 到达真实登录页后、输入任何新登录信息之前，直接断言观察值为“无”，因此后续 `login()` 自身的清理不能掩盖 401 handler 行为。
+- 不 mock `useAuth`、`AuthProvider` 或认证上下文，也不直接设置 Context。
+
+### Mutation RED
+
+为证明新增断言能够捕获回归，临时删除 `AuthProvider` 的 401 `handleUnauthorized` 中：
+
+```ts
+setLastAccessiblePath(null)
+```
+
+只运行 401 用例：
+
+```bash
+pnpm test --run src/app/routes/auth-rbac.integration.test.tsx \
+  -t "业务 401 清理会话并让重新登录用户按自身权限处理旧路径"
+```
+
+结果：1 项失败、6 项跳过。主失败精确命中观察断言：期望“无”，实际仍为 `/console/projects`。测试在重新登录前终止，因此协议收尾同时报告后续 `POST /admin/system/auth/login` 未消费；这是主断言停止执行产生的派生失败，不是请求装配错误。
+
+mutation 结束后立即恢复生产行，并运行：
+
+```bash
+git diff --exit-code -- src/features/auth/AuthProvider.tsx
+```
+
+结果：退出码 0，生产文件与提交基线完全一致，本次提交不包含生产改动。
+
+### Mutation GREEN 与最终验证
+
+- 恢复生产代码后只运行 401 用例：1/1 通过，其余 6 项跳过。
+- 完整定向集成测试：1 个文件、7/7 通过。
+- 60 秒硬超时全量测试：21 个文件、115/115 通过。
+- Oxlint：退出码 0；仅有 `badge.tsx`、`button.tsx` 两条既有 Fast Refresh warning。
+- TypeScript 与 Vite build：退出码 0；仅有既有 `>500 kB` chunk warning。
+- `git diff --check`：通过，无空白错误。
+
+### 最终自审
+
+- 集成测试 503 行，低于 1000 行；`AuthPathObserver` 只有 4 行，所有函数继续低于 150 行。
+- 观察者位于路由树外，不会随 401 导航卸载，因此可以在重新登录前持续观察同一个真实 Provider 状态。
+- 观察者只输出固定“无”或由真实守卫记录的控制台路径，没有新增敏感字段、日志、快照或失败信息泄露面。
+- mutation 只用于验证测试灵敏度，生产文件已原样恢复且未暂存。
