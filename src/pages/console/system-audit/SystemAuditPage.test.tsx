@@ -1,0 +1,138 @@
+/**
+ * 系统操作审计页面测试。
+ *
+ * 该文件锁定服务端组合筛选、详情安全摘要和超级管理员清空流程，确保系统
+ * 审计与 MCP 调用审计保持独立，并且销毁历史必须经过当前密码二次认证。
+ */
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useAuth } from '@/features/auth/useAuth'
+import { clearSystemAuditLogs, getSystemAuditLog, pageSystemAuditLogs } from '@/features/system-access/api/systemAudit'
+import type { SystemAuditLog } from '@/features/system-access/types'
+import { SystemAuditPage } from './SystemAuditPage'
+
+vi.mock('@/features/auth/useAuth', () => ({ useAuth: vi.fn() }))
+vi.mock('@/features/system-access/api/systemAudit', () => ({
+  clearSystemAuditLogs: vi.fn(),
+  getSystemAuditLog: vi.fn(),
+  pageSystemAuditLogs: vi.fn(),
+}))
+
+const mockedUseAuth = vi.mocked(useAuth)
+const mockedClearLogs = vi.mocked(clearSystemAuditLogs)
+const mockedGetLog = vi.mocked(getSystemAuditLog)
+const mockedPageLogs = vi.mocked(pageSystemAuditLogs)
+
+/** 构造系统审计记录。 */
+function auditLog(overrides: Partial<SystemAuditLog> = {}): SystemAuditLog {
+  return {
+    id: 501,
+    eventType: 'USER_CREATED',
+    operatorUserId: 1,
+    operatorDisplaySnapshot: '管理员',
+    targetType: 'USER',
+    targetId: 9,
+    targetDisplaySnapshot: '新成员',
+    sourceIp: '127.0.0.1',
+    resultStatus: 'SUCCESS',
+    changeSummary: '{"after":{"displayName":"新成员"}}',
+    errorSummary: null,
+    occurredAt: '2026-07-13T10:00:00',
+    ...overrides,
+  }
+}
+
+/** 构造认证上下文，默认使用超级管理员。 */
+function authValue(roles = ['super_admin']) {
+  return {
+    identity: {
+      token: null,
+      user: { id: 1, username: 'admin', displayName: '管理员' },
+      roles,
+      permissions: ['system:audit:read', 'system:audit:clear'],
+      mustChangePassword: false,
+    },
+    hasPermission: (code: string) => ['system:audit:read', 'system:audit:clear'].includes(code),
+  } as unknown as ReturnType<typeof useAuth>
+}
+
+describe('SystemAuditPage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockedUseAuth.mockReturnValue(authValue())
+    mockedPageLogs.mockResolvedValue({ list: [auditLog()], total: 21 })
+    mockedGetLog.mockResolvedValue(auditLog())
+    mockedClearLogs.mockResolvedValue(true)
+    Element.prototype.hasPointerCapture = vi.fn(() => false)
+    Element.prototype.setPointerCapture = vi.fn()
+    Element.prototype.releasePointerCapture = vi.fn()
+    Element.prototype.scrollIntoView = vi.fn()
+  })
+
+  /** 组合筛选和翻页必须使用后端 VO 字段。 */
+  it('执行系统审计组合筛选与分页', async () => {
+    const actor = userEvent.setup()
+    render(<SystemAuditPage />)
+    await waitFor(() => expect(mockedPageLogs).toHaveBeenCalledWith({ pageNo: 1, pageSize: 20 }))
+    await actor.click(screen.getByRole('button', { name: '下一页' }))
+    await waitFor(() => expect(mockedPageLogs).toHaveBeenLastCalledWith({ pageNo: 2, pageSize: 20 }))
+
+    await actor.type(screen.getByLabelText('开始时间'), '2026-07-12T10:00')
+    await actor.type(screen.getByLabelText('结束时间'), '2026-07-13T10:00')
+    await actor.type(screen.getByLabelText('操作者 ID'), '1')
+    await actor.type(screen.getByLabelText('事件类型'), 'USER_CREATED')
+    await actor.type(screen.getByLabelText('目标类型'), 'USER')
+    await actor.type(screen.getByLabelText('目标 ID'), '9')
+    await actor.click(screen.getByRole('combobox', { name: '结果状态' }))
+    await actor.click(await screen.findByRole('option', { name: '成功' }))
+    await actor.click(screen.getByRole('button', { name: '查询' }))
+    await waitFor(() => expect(mockedPageLogs).toHaveBeenLastCalledWith({
+      pageNo: 1,
+      pageSize: 20,
+      startTime: '2026-07-12T10:00',
+      endTime: '2026-07-13T10:00',
+      operatorUserId: 1,
+      eventType: 'USER_CREATED',
+      targetType: 'USER',
+      targetId: 9,
+      resultStatus: 'SUCCESS',
+    }))
+  })
+
+  /** 详情通过独立 API 获取，并移除摘要中的凭据字段。 */
+  it('展示详情与脱敏变更摘要', async () => {
+    mockedGetLog.mockResolvedValue(auditLog({
+      changeSummary: '{"displayName":"成员","temporaryPassword":"Temp-Secret","nested":{"tokenHash":"hash-value"}}',
+    }))
+    const actor = userEvent.setup()
+    render(<SystemAuditPage />)
+    await actor.click(await screen.findByRole('button', { name: '查看系统审计 501' }))
+    await waitFor(() => expect(mockedGetLog).toHaveBeenCalledWith(501))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('系统审计详情 #501')
+    expect(screen.getByRole('dialog')).toHaveTextContent('成员')
+    expect(screen.queryByText(/Temp-Secret|temporaryPassword|hash-value|tokenHash/)).not.toBeInTheDocument()
+  })
+
+  /** 普通角色即使拥有清空权限码也不能看到高风险入口。 */
+  it('仅超级管理员显示清空入口', async () => {
+    mockedUseAuth.mockReturnValue(authValue(['auditor']))
+    render(<SystemAuditPage />)
+    await screen.findByText('新成员')
+    expect(screen.queryByRole('button', { name: '清空系统审计' })).not.toBeInTheDocument()
+  })
+
+  /** 清空必须在 AlertDialog 中提交当前密码，成功后刷新分页。 */
+  it('二次认证清空系统审计并刷新', async () => {
+    const actor = userEvent.setup()
+    render(<SystemAuditPage />)
+    await screen.findByText('新成员')
+    await actor.click(screen.getByRole('button', { name: '清空系统审计' }))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('该操作不会清空 MCP 审计')
+    expect(screen.getByRole('button', { name: '确认清空' })).toBeDisabled()
+    await actor.type(screen.getByLabelText('当前密码'), 'Current-Password')
+    await actor.click(screen.getByRole('button', { name: '确认清空' }))
+    await waitFor(() => expect(mockedClearLogs).toHaveBeenCalledWith({ currentPassword: 'Current-Password' }))
+    await waitFor(() => expect(mockedPageLogs).toHaveBeenCalledTimes(2))
+  })
+})
