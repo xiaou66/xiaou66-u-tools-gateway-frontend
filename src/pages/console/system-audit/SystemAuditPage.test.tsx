@@ -101,6 +101,19 @@ describe('SystemAuditPage', () => {
     }))
   })
 
+  /** 用户自行修改密码属于稳定审计事件，列表必须显示固定中文名称。 */
+  it('展示用户修改密码事件', async () => {
+    mockedPageLogs.mockResolvedValue({
+      list: [auditLog({ eventType: 'PASSWORD_CHANGED' })],
+      total: 1,
+    })
+
+    render(<SystemAuditPage />)
+
+    expect(await screen.findByText('修改密码')).toBeInTheDocument()
+    expect(screen.queryByText('PASSWORD_CHANGED')).not.toBeInTheDocument()
+  })
+
   /** 详情通过独立 API 获取，并移除摘要中的凭据字段。 */
   it('展示详情与脱敏变更摘要', async () => {
     mockedGetLog.mockResolvedValue(auditLog({
