@@ -6,7 +6,12 @@
  */
 import { apiDelete, apiGet } from '@/shared/api/http'
 import type { PageResult } from '@/shared/api/types'
-import type { SystemAuditClearRequest, SystemAuditLog, SystemAuditPageRequest } from '../types'
+import type {
+  SystemAuditClearRequest,
+  SystemAuditEventOption,
+  SystemAuditLog,
+  SystemAuditPageRequest,
+} from '../types'
 
 /** 系统审计后台接口固定前缀。 */
 const SYSTEM_AUDIT_API_PREFIX = '/admin/system/audit-logs'
@@ -14,6 +19,11 @@ const SYSTEM_AUDIT_API_PREFIX = '/admin/system/audit-logs'
 /** 按组合条件分页查询系统审计。 */
 export function pageSystemAuditLogs(request: SystemAuditPageRequest): Promise<PageResult<SystemAuditLog>> {
   return apiGet(`${SYSTEM_AUDIT_API_PREFIX}/page`, request)
+}
+
+/** 查询完整系统审计事件目录。 */
+export function listSystemAuditEventOptions(): Promise<SystemAuditEventOption[]> {
+  return apiGet(`${SYSTEM_AUDIT_API_PREFIX}/event-options`)
 }
 
 /** 查询单条系统审计详情。 */

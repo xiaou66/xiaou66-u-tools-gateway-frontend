@@ -9,6 +9,8 @@ import type { PageResult } from '@/shared/api/types'
 import type {
   SystemUser,
   SystemUserCreateRequest,
+  SystemUserOption,
+  SystemUserOptionPageRequest,
   SystemUserPageRequest,
   SystemUserRolesRequest,
   SystemUserStatusRequest,
@@ -22,6 +24,11 @@ const USER_API_PREFIX = '/admin/system/users'
 /** 按后端条件分页查询用户。 */
 export function pageUsers(request: SystemUserPageRequest): Promise<PageResult<SystemUser>> {
   return apiGet(`${USER_API_PREFIX}/page`, request)
+}
+
+/** 分页查询精简用户选项。 */
+export function pageUserOptions(request: SystemUserOptionPageRequest): Promise<PageResult<SystemUserOption>> {
+  return apiGet(`${USER_API_PREFIX}/options`, request)
 }
 
 /** 查询用户管理详情。 */

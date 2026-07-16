@@ -36,6 +36,22 @@ export type SystemUserPageRequest = PageParam & {
   enabled?: boolean
 }
 
+/** 精简用户选项。 */
+export type SystemUserOption = {
+  /** 用户主键。 */
+  id: number
+  /** 稳定用户名。 */
+  username: string
+  /** 用户显示名称。 */
+  displayName: string
+}
+
+/** 用户选项分页请求。 */
+export type SystemUserOptionPageRequest = PageParam & {
+  /** 用户名或显示名称关键字。 */
+  keyword?: string
+}
+
 /** 用户创建请求。 */
 export type SystemUserCreateRequest = {
   /** 创建后不可修改的用户名。 */
@@ -153,6 +169,8 @@ export type SystemAuditLog = {
   id: number
   /** 稳定事件类型。 */
   eventType: string
+  /** 后端事件目录提供的中文名称。 */
+  eventName: string
   /** 操作者用户 ID，匿名事件时为空。 */
   operatorUserId: number | null
   /** 操作者显示快照。 */
@@ -173,6 +191,14 @@ export type SystemAuditLog = {
   errorSummary: string | null
   /** 事件发生时间。 */
   occurredAt: string
+}
+
+/** 系统审计事件选项。 */
+export type SystemAuditEventOption = {
+  /** 稳定事件值。 */
+  value: string
+  /** 中文事件名称。 */
+  label: string
 }
 
 /** 系统审计分页组合筛选。 */

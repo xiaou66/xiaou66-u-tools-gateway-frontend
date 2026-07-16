@@ -9,6 +9,8 @@
 export const PERMISSIONS = {
   /** 查看用户。 */
   SYSTEM_USER_READ: 'system:user:read',
+  /** 读取用户下拉选项。 */
+  SYSTEM_USER_READ_OPTIONS: 'system:user:read-options',
   /** 创建用户。 */
   SYSTEM_USER_CREATE: 'system:user:create',
   /** 更新用户资料。 */

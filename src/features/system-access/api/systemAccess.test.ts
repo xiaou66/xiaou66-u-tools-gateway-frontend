@@ -8,8 +8,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiDelete, apiGet, apiPost, apiPut } from '@/shared/api/http'
 import { listPermissions } from './permissions'
 import { createRole, deleteRole, getRole, pageRoles, syncRolePermissions, updateRole, updateRoleStatus } from './roles'
-import { clearSystemAuditLogs, getSystemAuditLog, pageSystemAuditLogs } from './systemAudit'
-import { assignUserRoles, createUser, getUser, pageUsers, resetUserPassword, updateUser, updateUserStatus } from './users'
+import { clearSystemAuditLogs, getSystemAuditLog, listSystemAuditEventOptions, pageSystemAuditLogs } from './systemAudit'
+import {
+  assignUserRoles,
+  createUser,
+  getUser,
+  pageUserOptions,
+  pageUsers,
+  resetUserPassword,
+  updateUser,
+  updateUserStatus,
+} from './users'
 
 vi.mock('@/shared/api/http', () => ({ apiDelete: vi.fn(), apiGet: vi.fn(), apiPost: vi.fn(), apiPut: vi.fn() }))
 
@@ -21,6 +30,7 @@ describe('system-access API', () => {
     const createRequest = { username: 'member', displayName: '成员', enabled: true, roleIds: [1] }
     const rolesRequest = { id: 2, authorizationVersion: 4, roleIds: [1, 2] }
     void pageUsers({ pageNo: 2, pageSize: 20, keyword: '成员', enabled: true })
+    void pageUserOptions({ pageNo: 2, pageSize: 20, keyword: '成员' })
     void getUser(2)
     void createUser(createRequest)
     void updateUser({ id: 2, displayName: '新名称' })
@@ -28,6 +38,7 @@ describe('system-access API', () => {
     void resetUserPassword(2)
     void assignUserRoles(rolesRequest)
     expect(apiGet).toHaveBeenCalledWith('/admin/system/users/page', { pageNo: 2, pageSize: 20, keyword: '成员', enabled: true })
+    expect(apiGet).toHaveBeenCalledWith('/admin/system/users/options', { pageNo: 2, pageSize: 20, keyword: '成员' })
     expect(apiGet).toHaveBeenCalledWith('/admin/system/users/get', { id: 2 })
     expect(apiPost).toHaveBeenCalledWith('/admin/system/users/create', createRequest)
     expect(apiPut).toHaveBeenCalledWith('/admin/system/users/update', { id: 2, displayName: '新名称' })
@@ -61,9 +72,11 @@ describe('system-access API', () => {
   it('映射系统审计接口', () => {
     const pageRequest = { pageNo: 1, pageSize: 20, eventType: 'USER_CREATED' }
     void pageSystemAuditLogs(pageRequest)
+    void listSystemAuditEventOptions()
     void getSystemAuditLog(9)
     void clearSystemAuditLogs({ currentPassword: 'Current-Password' })
     expect(apiGet).toHaveBeenCalledWith('/admin/system/audit-logs/page', pageRequest)
+    expect(apiGet).toHaveBeenCalledWith('/admin/system/audit-logs/event-options')
     expect(apiGet).toHaveBeenCalledWith('/admin/system/audit-logs/get', { id: 9 })
     expect(apiDelete).toHaveBeenCalledWith('/admin/system/audit-logs/clear', { body: { currentPassword: 'Current-Password' } })
   })
