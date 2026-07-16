@@ -53,6 +53,11 @@ function useSystemAuditPage() {
     return null
   }, [])
 
+  /** 接收子组件已经规范化的 API 契约错误。 */
+  const reportContractError = useCallback((contractError: TypeError) => {
+    setBoundaryError(contractError)
+  }, [])
+
   /** 读取当前服务端分页。 */
   const loadPage = useCallback(async () => {
     setLoading(true)
@@ -111,10 +116,13 @@ function useSystemAuditPage() {
 
   /** 超级管理员角色和清空权限必须同时满足。 */
   const canClear = Boolean(auth.identity?.roles.includes(SUPER_ADMIN_ROLE) && auth.hasPermission(PERMISSIONS.SYSTEM_AUDIT_CLEAR))
+  /** 操作者筛选只对拥有最小用户选项权限的身份开放。 */
+  const canReadUserOptions = auth.hasPermission(PERMISSIONS.SYSTEM_USER_READ_OPTIONS)
   return {
     pageNo, setPageNo, data, loading, error, boundaryError, eventOptions,
     detailId, setDetailId, detail, detailError, clearOpen, clearError,
-    changeClearOpen, applyFilters, resetFilters, clearLogs, canClear,
+    changeClearOpen, applyFilters, resetFilters, clearLogs, reportContractError,
+    canClear, canReadUserOptions,
   }
 }
 
@@ -128,8 +136,10 @@ export function SystemAuditPage() {
       <header className="flex flex-wrap items-start justify-between gap-4"><div><h1 className="text-2xl font-semibold tracking-normal">系统审计</h1><p className="mt-1 text-sm text-muted-foreground">调查身份认证、用户与角色授权变化。</p></div>{state.canClear && <Button variant="destructive" aria-label="清空系统审计" onClick={() => state.changeClearOpen(true)}><Trash2 data-icon="inline-start" />清空审计</Button>}</header>
       <SystemAuditFilters
         eventOptions={state.eventOptions}
+        showOperator={state.canReadUserOptions}
         onSubmit={state.applyFilters}
         onReset={state.resetFilters}
+        onContractError={state.reportContractError}
       />
       {state.error && <Alert variant="destructive"><AlertDescription>{state.error}</AlertDescription></Alert>}
       {state.loading ? <Skeleton className="h-80 rounded-lg" /> : <SystemAuditTable logs={state.data.list} onView={state.setDetailId} />}

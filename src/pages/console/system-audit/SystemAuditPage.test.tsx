@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import { useAuth } from '@/features/auth/useAuth'
+import { pageUserOptions } from '@/features/system-access/api/users'
 import {
   clearSystemAuditLogs,
   getSystemAuditLog,
@@ -26,6 +27,7 @@ vi.mock('@/features/system-access/api/systemAudit', () => ({
   listSystemAuditEventOptions: vi.fn(),
   pageSystemAuditLogs: vi.fn(),
 }))
+vi.mock('@/features/system-access/api/users', () => ({ pageUserOptions: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 const mockedUseAuth = vi.mocked(useAuth)
@@ -33,6 +35,7 @@ const mockedClearLogs = vi.mocked(clearSystemAuditLogs)
 const mockedGetLog = vi.mocked(getSystemAuditLog)
 const mockedListEventOptions = vi.mocked(listSystemAuditEventOptions)
 const mockedPageLogs = vi.mocked(pageSystemAuditLogs)
+const mockedPageUserOptions = vi.mocked(pageUserOptions)
 
 /** 构造系统审计记录。 */
 function auditLog(overrides: Partial<SystemAuditLog> = {}): SystemAuditLog {
@@ -55,16 +58,19 @@ function auditLog(overrides: Partial<SystemAuditLog> = {}): SystemAuditLog {
 }
 
 /** 构造认证上下文，默认使用超级管理员。 */
-function authValue(roles = ['super_admin']) {
+function authValue(
+  roles = ['super_admin'],
+  permissions = ['system:audit:read', 'system:audit:clear', 'system:user:read-options'],
+) {
   return {
     identity: {
       token: null,
       user: { id: 1, username: 'admin', displayName: '管理员' },
       roles,
-      permissions: ['system:audit:read', 'system:audit:clear'],
+      permissions,
       mustChangePassword: false,
     },
-    hasPermission: (code: string) => ['system:audit:read', 'system:audit:clear'].includes(code),
+    hasPermission: (code: string) => permissions.includes(code),
   } as unknown as ReturnType<typeof useAuth>
 }
 
@@ -77,6 +83,10 @@ describe('SystemAuditPage', () => {
       { value: 'USER_CREATED', label: '创建用户' },
       { value: 'PASSWORD_CHANGED', label: '修改密码' },
     ])
+    mockedPageUserOptions.mockResolvedValue({
+      list: [{ id: 1, username: 'admin', displayName: '管理员' }],
+      total: 1,
+    })
     mockedGetLog.mockResolvedValue(auditLog())
     mockedClearLogs.mockResolvedValue(true)
     Element.prototype.hasPointerCapture = vi.fn(() => false)
@@ -95,7 +105,8 @@ describe('SystemAuditPage', () => {
 
     await actor.type(screen.getByLabelText('开始时间'), '2026-07-12T10:00')
     await actor.type(screen.getByLabelText('结束时间'), '2026-07-13T10:00')
-    await actor.type(screen.getByLabelText('操作者 ID'), '1')
+    await actor.click(screen.getByRole('combobox', { name: '操作者' }))
+    await actor.click(await screen.findByRole('option', { name: 'admin（管理员）' }))
     await actor.click(screen.getByRole('combobox', { name: '事件类型' }))
     await actor.click(await screen.findByRole('option', { name: '创建用户' }))
     expect(screen.queryByLabelText('目标类型')).not.toBeInTheDocument()
@@ -112,6 +123,28 @@ describe('SystemAuditPage', () => {
       eventType: 'USER_CREATED',
       resultStatus: 'SUCCESS',
     }))
+  })
+
+  /** 缺少最小用户选项权限时必须完全隐藏操作者筛选且不请求接口。 */
+  it('无用户选项权限时隐藏操作者筛选', async () => {
+    mockedUseAuth.mockReturnValue(authValue(['auditor'], ['system:audit:read']))
+    render(<SystemAuditPage />)
+    await screen.findByText('新成员')
+
+    expect(screen.queryByRole('combobox', { name: '操作者' })).not.toBeInTheDocument()
+    expect(mockedPageUserOptions).not.toHaveBeenCalled()
+  })
+
+  /** 具备权限时操作者列表仍必须等用户打开下拉后才加载。 */
+  it('有用户选项权限时按需加载操作者', async () => {
+    const actor = userEvent.setup()
+    render(<SystemAuditPage />)
+    await screen.findByText('新成员')
+    expect(mockedPageUserOptions).not.toHaveBeenCalled()
+
+    await actor.click(screen.getByRole('combobox', { name: '操作者' }))
+
+    await waitFor(() => expect(mockedPageUserOptions).toHaveBeenCalledWith({ pageNo: 1, pageSize: 20 }))
   })
 
   /** 用户自行修改密码属于稳定审计事件，列表必须显示固定中文名称。 */
