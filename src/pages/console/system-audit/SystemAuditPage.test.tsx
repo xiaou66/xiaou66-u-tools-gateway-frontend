@@ -7,8 +7,14 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
 import { useAuth } from '@/features/auth/useAuth'
-import { clearSystemAuditLogs, getSystemAuditLog, pageSystemAuditLogs } from '@/features/system-access/api/systemAudit'
+import {
+  clearSystemAuditLogs,
+  getSystemAuditLog,
+  listSystemAuditEventOptions,
+  pageSystemAuditLogs,
+} from '@/features/system-access/api/systemAudit'
 import type { SystemAuditLog } from '@/features/system-access/types'
 import { ExpectedErrorBoundary } from '@/test/ExpectedErrorBoundary'
 import { SystemAuditPage } from './SystemAuditPage'
@@ -17,12 +23,15 @@ vi.mock('@/features/auth/useAuth', () => ({ useAuth: vi.fn() }))
 vi.mock('@/features/system-access/api/systemAudit', () => ({
   clearSystemAuditLogs: vi.fn(),
   getSystemAuditLog: vi.fn(),
+  listSystemAuditEventOptions: vi.fn(),
   pageSystemAuditLogs: vi.fn(),
 }))
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 const mockedUseAuth = vi.mocked(useAuth)
 const mockedClearLogs = vi.mocked(clearSystemAuditLogs)
 const mockedGetLog = vi.mocked(getSystemAuditLog)
+const mockedListEventOptions = vi.mocked(listSystemAuditEventOptions)
 const mockedPageLogs = vi.mocked(pageSystemAuditLogs)
 
 /** 构造系统审计记录。 */
@@ -30,6 +39,7 @@ function auditLog(overrides: Partial<SystemAuditLog> = {}): SystemAuditLog {
   return {
     id: 501,
     eventType: 'USER_CREATED',
+    eventName: '创建用户',
     operatorUserId: 1,
     operatorDisplaySnapshot: '管理员',
     targetType: 'USER',
@@ -63,6 +73,10 @@ describe('SystemAuditPage', () => {
     vi.clearAllMocks()
     mockedUseAuth.mockReturnValue(authValue())
     mockedPageLogs.mockResolvedValue({ list: [auditLog()], total: 21 })
+    mockedListEventOptions.mockResolvedValue([
+      { value: 'USER_CREATED', label: '创建用户' },
+      { value: 'PASSWORD_CHANGED', label: '修改密码' },
+    ])
     mockedGetLog.mockResolvedValue(auditLog())
     mockedClearLogs.mockResolvedValue(true)
     Element.prototype.hasPointerCapture = vi.fn(() => false)
@@ -82,9 +96,10 @@ describe('SystemAuditPage', () => {
     await actor.type(screen.getByLabelText('开始时间'), '2026-07-12T10:00')
     await actor.type(screen.getByLabelText('结束时间'), '2026-07-13T10:00')
     await actor.type(screen.getByLabelText('操作者 ID'), '1')
-    await actor.type(screen.getByLabelText('事件类型'), 'USER_CREATED')
-    await actor.type(screen.getByLabelText('目标类型'), 'USER')
-    await actor.type(screen.getByLabelText('目标 ID'), '9')
+    await actor.click(screen.getByRole('combobox', { name: '事件类型' }))
+    await actor.click(await screen.findByRole('option', { name: '创建用户' }))
+    expect(screen.queryByLabelText('目标类型')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('目标 ID')).not.toBeInTheDocument()
     await actor.click(screen.getByRole('combobox', { name: '结果状态' }))
     await actor.click(await screen.findByRole('option', { name: '成功' }))
     await actor.click(screen.getByRole('button', { name: '查询' }))
@@ -95,8 +110,6 @@ describe('SystemAuditPage', () => {
       endTime: '2026-07-13T10:00',
       operatorUserId: 1,
       eventType: 'USER_CREATED',
-      targetType: 'USER',
-      targetId: 9,
       resultStatus: 'SUCCESS',
     }))
   })
@@ -104,7 +117,7 @@ describe('SystemAuditPage', () => {
   /** 用户自行修改密码属于稳定审计事件，列表必须显示固定中文名称。 */
   it('展示用户修改密码事件', async () => {
     mockedPageLogs.mockResolvedValue({
-      list: [auditLog({ eventType: 'PASSWORD_CHANGED' })],
+      list: [auditLog({ eventType: 'PASSWORD_CHANGED', eventName: '修改密码' })],
       total: 1,
     })
 
@@ -112,6 +125,56 @@ describe('SystemAuditPage', () => {
 
     expect(await screen.findByText('修改密码')).toBeInTheDocument()
     expect(screen.queryByText('PASSWORD_CHANGED')).not.toBeInTheDocument()
+  })
+
+  /** 事件筛选只展示后端中文目录，并提交对应稳定值。 */
+  it('从中文事件下拉选择稳定事件值', async () => {
+    const actor = userEvent.setup()
+    render(<SystemAuditPage />)
+
+    await actor.click(screen.getByRole('combobox', { name: '事件类型' }))
+    expect(await screen.findByRole('option', { name: '修改密码' })).toBeInTheDocument()
+    await actor.click(screen.getByRole('option', { name: '创建用户' }))
+    await actor.click(screen.getByRole('button', { name: '查询' }))
+
+    await waitFor(() => expect(mockedPageLogs).toHaveBeenLastCalledWith({
+      pageNo: 1,
+      pageSize: 20,
+      eventType: 'USER_CREATED',
+    }))
+  })
+
+  /** 重置必须同步清空表单，并立即请求第一页全部记录。 */
+  it('重置筛选后立即查询第一页', async () => {
+    const actor = userEvent.setup()
+    render(<SystemAuditPage />)
+    await actor.click(screen.getByRole('combobox', { name: '事件类型' }))
+    await actor.click(await screen.findByRole('option', { name: '创建用户' }))
+    await actor.click(screen.getByRole('combobox', { name: '结果状态' }))
+    await actor.click(await screen.findByRole('option', { name: '成功' }))
+    await actor.click(screen.getByRole('button', { name: '重置' }))
+
+    await waitFor(() => expect(mockedPageLogs).toHaveBeenLastCalledWith({ pageNo: 1, pageSize: 20 }))
+  })
+
+  /** 事件目录加载失败只使用顶部消息，不阻断审计分页或改变页面结构。 */
+  it('事件目录失败时仅显示消息提示', async () => {
+    mockedListEventOptions.mockRejectedValueOnce(new Error('事件目录加载失败'))
+    render(<SystemAuditPage />)
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('事件目录加载失败'))
+    expect(await screen.findByText('新成员')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '重新加载' })).not.toBeInTheDocument()
+  })
+
+  /** 事件目录违反 Error 契约时必须交给现有页面错误边界。 */
+  it('非 Error 事件目录异常抛出固定 TypeError', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    mockedListEventOptions.mockRejectedValueOnce('invalid rejection')
+    render(<ExpectedErrorBoundary><SystemAuditPage /></ExpectedErrorBoundary>)
+
+    expect(await screen.findByText('TypeError:系统审计 API 边界收到非 Error 异常')).toBeInTheDocument()
+    consoleError.mockRestore()
   })
 
   /** 详情通过独立 API 获取，并移除摘要中的凭据字段。 */
