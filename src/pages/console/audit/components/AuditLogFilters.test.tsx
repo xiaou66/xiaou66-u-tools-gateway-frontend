@@ -16,6 +16,11 @@ vi.mock('@/features/ai-config/api/auditLogs', () => ({
 
 describe('AuditLogFilters', () => {
   beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    })
     vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({
       matches: false,
       media: '(min-width: 1024px)',
@@ -59,5 +64,27 @@ describe('AuditLogFilters', () => {
     expect(screen.getByRole('option', { name: '成功' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: '失败' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: '结果未知' })).toBeInTheDocument()
+  })
+
+  it('切换项目时清空不再适用的场景和工具', async () => {
+    const user = userEvent.setup()
+    vi.mocked(pageAuditFilterOptions).mockImplementation(async ({ field }) => {
+      if (field === 'project') {
+        return { list: [{ value: 'new-project', label: '新项目' }], total: 1 }
+      }
+      return { list: [], total: 0 }
+    })
+    render(
+      <AuditLogFilters
+        value={{ projectKey: 'old-project', scenarioKey: 'old-scenario', toolName: 'old-tool' }}
+        onSubmit={vi.fn()}
+      />,
+    )
+
+    await user.click(screen.getByRole('combobox', { name: '项目' }))
+    await user.click(await screen.findByRole('option', { name: '新项目' }))
+
+    expect(screen.getByRole('combobox', { name: '场景' })).toHaveTextContent('全部场景')
+    expect(screen.getByRole('combobox', { name: '工具名称' })).toHaveTextContent('全部工具')
   })
 })

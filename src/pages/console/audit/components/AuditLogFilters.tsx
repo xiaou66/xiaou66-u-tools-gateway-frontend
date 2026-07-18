@@ -65,7 +65,12 @@ export function AuditLogFilters({ value, onSubmit }: AuditLogFiltersProps) {
 
   /** 更新单个筛选字段。 */
   const update = <K extends keyof AuditLogFiltersValue>(key: K, next: AuditLogFiltersValue[K]) => {
-    setDraft((current) => ({ ...current, [key]: next }))
+    setDraft((current) => {
+      const updated = { ...current, [key]: next }
+      if (key === 'toolSource') delete updated.toolName
+      return updated
+    })
+    if (key === 'toolSource') setSelectedOptions((current) => ({ ...current, tool: null }))
   }
 
   /** 用已确认范围替换两端，缺失端点必须从草稿移除。 */
@@ -80,7 +85,15 @@ export function AuditLogFilters({ value, onSubmit }: AuditLogFiltersProps) {
 
   /** 把完整候选转换为现有精确查询字段，并同步展示状态。 */
   const updateOption = (field: AuditFilterField, option: AuditFilterOption | null) => {
-    setSelectedOptions((current) => ({ ...current, [field]: option }))
+    setSelectedOptions((current) => {
+      const next = { ...current, [field]: option }
+      if (field === 'project') {
+        next.scenario = null
+        next.tool = null
+      }
+      if (field === 'scenario' || field === 'server') next.tool = null
+      return next
+    })
     setDraft((current) => {
       const next = { ...current }
       if (field === 'project') {
@@ -102,6 +115,13 @@ export function AuditLogFilters({ value, onSubmit }: AuditLogFiltersProps) {
       if (field === 'tool') {
         if (option) next.toolName = option.value
         else delete next.toolName
+      }
+      if (field === 'project') {
+        delete next.scenarioKey
+        delete next.toolName
+      }
+      if (field === 'scenario' || field === 'server') {
+        delete next.toolName
       }
       return next
     })
