@@ -253,7 +253,7 @@ export function DateTimeRangePicker({
       {open && (
         <PopoverContent
           align="start"
-          className="max-h-[calc(100vh-2rem)] w-[min(calc(100vw-2rem),52rem)] overflow-y-auto p-3"
+          className="max-h-[calc(100vh-1rem)] w-[min(calc(100vw-1rem),42rem)] overflow-y-auto p-2"
           aria-label={`${ariaLabel}选择器`}
           onOpenAutoFocus={(event) => event.preventDefault()}
           onInteractOutside={(event) => {
@@ -479,16 +479,16 @@ function RangePopoverContent({
   }, [focusTimestamp])
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <div className="flex min-w-0 flex-col gap-3 lg:flex-row">
+    <div className="flex min-w-0 flex-col gap-2">
+      <div className="flex min-w-0 flex-col gap-2 lg:flex-row">
         {presets.length > 0 && (
-          <div className="flex shrink-0 flex-wrap gap-1 lg:w-28 lg:flex-col">
+          <div className="flex shrink-0 flex-wrap gap-0.5 lg:w-24 lg:flex-col">
             {presets.map((preset) => (
               <Button
                 key={preset.label}
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="xs"
                 className="justify-start"
                 onClick={() =>
                   onDraftChange(valueToDraft(preset.resolve(new Date(), precision), precision))
@@ -510,7 +510,7 @@ function RangePopoverContent({
             onDraftChange(dateRangeToDraft(range, draft, precision))
           }
           numberOfMonths={monthCount}
-          className="mx-auto"
+          className="mx-auto p-1 [--cell-size:--spacing(6)]"
         />
       </div>
       <RangeTimeFields
@@ -530,15 +530,15 @@ function RangePopoverContent({
         ]}
       />
       <Separator />
-      <div className="flex items-center justify-between gap-2">
-        <Button type="button" variant="ghost" size="sm" aria-label="清空时间范围" onClick={onClear}>
+      <div className="flex items-center justify-between gap-1.5">
+        <Button type="button" variant="ghost" size="xs" aria-label="清空时间范围" onClick={onClear}>
           清空
         </Button>
-        <div className="flex gap-2">
-          <Button type="button" variant="outline" size="sm" aria-label="取消时间范围" onClick={onCancel}>
+        <div className="flex gap-1">
+          <Button type="button" variant="outline" size="xs" aria-label="取消时间范围" onClick={onCancel}>
             取消
           </Button>
-          <Button type="button" size="sm" aria-label="确定时间范围" disabled={!validation.valid} onClick={onConfirm}>
+          <Button type="button" size="xs" aria-label="确定时间范围" disabled={!validation.valid} onClick={onConfirm}>
             确定
           </Button>
         </div>
@@ -575,8 +575,8 @@ function RangeTimeFields({
   const step = precision === 'minute' ? MINUTE_STEP_SECONDS : SECOND_STEP_SECONDS
   /** 渲染一个只能在端点日期存在时编辑的时间字段。 */
   const renderField = (endpoint: 'startTime' | 'endTime', label: string, date?: Date) => (
-    <Field data-disabled={!date || undefined}>
-      <FieldLabel htmlFor={`${id}-${endpoint}-clock`}>{label}</FieldLabel>
+    <Field orientation="horizontal" data-disabled={!date || undefined}>
+      <FieldLabel className="shrink-0" htmlFor={`${id}-${endpoint}-clock`}>{label}</FieldLabel>
       <Input
         id={`${id}-${endpoint}-clock`}
         type="time"
@@ -602,7 +602,7 @@ function RangeTimeFields({
   )
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
       {renderField('startTime', '开始时刻', validation.startDate)}
       {renderField('endTime', '结束时刻', validation.endDate)}
     </div>
