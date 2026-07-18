@@ -64,12 +64,21 @@ describe('AuditLogsPage', () => {
     await user.click(screen.getByRole('button', { name: '下一页' }))
     await waitFor(() => expect(mockedPageAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({ pageNo: 2 })))
 
+    await user.type(screen.getByRole('textbox', { name: '调用时间开始' }), '2026-07-12 10:00')
+    await user.type(screen.getByRole('textbox', { name: '调用时间结束' }), '2026-07-13 10:00')
+    await user.click(screen.getByRole('button', { name: '确定时间范围' }))
     await user.type(screen.getByLabelText('工具名称'), 'context7')
     await user.click(screen.getByRole('button', { name: '查询' }))
     await waitFor(() => expect(mockedPageAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({
       pageNo: 1,
+      startTime: '2026-07-12T10:00',
+      endTime: '2026-07-13T10:00',
       toolName: 'context7',
     })))
+
+    await user.click(screen.getByRole('button', { name: '重置' }))
+    expect(screen.getByRole('textbox', { name: '调用时间开始' })).toHaveValue('')
+    expect(screen.getByRole('textbox', { name: '调用时间结束' })).toHaveValue('')
   })
 
   /** 表格行和 auditId 深链都能打开同一个只读详情抽屉。 */
