@@ -158,6 +158,7 @@ export function DateTimeRangePicker({
   const [draft, setDraft] = useState(initialDraft)
   const anchor = useRef<HTMLDivElement | null>(null)
   const lastTrigger = useRef<HTMLElement | null>(null)
+  const restoreFocus = useRef(true)
   const committedDraft = useRef(initialDraft)
   const previousPrecision = useRef(precision)
   const externalValue = useMemo(
@@ -255,11 +256,16 @@ export function DateTimeRangePicker({
           aria-label={`${ariaLabel}选择器`}
           onOpenAutoFocus={(event) => event.preventDefault()}
           onInteractOutside={(event) => {
-            if (anchor.current?.contains(event.target as Node)) event.preventDefault()
+            if (anchor.current?.contains(event.target as Node)) {
+              event.preventDefault()
+              return
+            }
+            restoreFocus.current = false
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
-            lastTrigger.current?.focus()
+            if (restoreFocus.current) lastTrigger.current?.focus()
+            restoreFocus.current = true
           }}
         >
           <RangePopoverContent
