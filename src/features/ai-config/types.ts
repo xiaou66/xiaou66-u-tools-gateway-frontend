@@ -795,6 +795,37 @@ export type AuditResultStatus = 'SUCCESS' | 'FAILED' | 'UNKNOWN'
 /** 审计工具来源。 */
 export type AuditToolSource = 'BUILTIN' | 'EXTERNAL_MCP'
 
+/** 审计资源筛选候选字段。 */
+export type AuditFilterField = 'project' | 'scenario' | 'token' | 'server' | 'tool'
+
+/** 审计筛选候选安全摘要。 */
+export type AuditFilterOption = {
+  /** 可提交给审计分页接口的稳定值。 */
+  value: string
+  /** 面向用户的中文或原始名称。 */
+  label: string
+  /** 当前资源不存在时标记历史删除项。 */
+  deleted?: boolean
+  /** 候选最近出现时间。 */
+  lastSeenAt?: string
+}
+
+/** 审计筛选候选分页请求。 */
+export type AuditFilterOptionsRequest = PageParam & {
+  /** 要查询的候选字段。 */
+  field: AuditFilterField
+  /** 当前搜索关键词。 */
+  keyword?: string
+  /** Project 历史 key 联动条件。 */
+  projectKey?: string
+  /** Scenario 历史 key 联动条件。 */
+  scenarioKey?: string
+  /** 工具来源联动条件。 */
+  toolSource?: AuditToolSource
+  /** MCP Server 历史 key 联动条件。 */
+  serverKey?: string
+}
+
 /** 管理台只读审计记录，不包含 Token 明文、哈希或完整调用正文。 */
 export type AuditLog = {
   /** 审计主键。 */
