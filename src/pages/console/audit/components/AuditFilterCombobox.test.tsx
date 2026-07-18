@@ -79,4 +79,29 @@ describe('AuditFilterCombobox', () => {
     expect(await screen.findByRole('option', { name: option.label })).toBeInTheDocument()
     expect(mockedPageAuditFilterOptions).toHaveBeenCalledTimes(2)
   })
+
+  it('清除按钮位于触发器内部并回传空值', async () => {
+    const user = userEvent.setup()
+    const option: AuditFilterOption = { value: 'gateway', label: '网关项目（gateway）' }
+    const onValueChange = vi.fn()
+
+    render(
+      <AuditFilterCombobox
+        field="project"
+        label="项目"
+        emptyLabel="全部项目"
+        value={option}
+        onValueChange={onValueChange}
+      />,
+    )
+
+    const trigger = screen.getByRole('combobox', { name: '项目' })
+    const clear = screen.getByRole('button', { name: '清空项目' })
+    expect(trigger.parentElement).toContainElement(clear)
+
+    await user.click(clear)
+
+    expect(onValueChange).toHaveBeenCalledWith(null)
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  })
 })

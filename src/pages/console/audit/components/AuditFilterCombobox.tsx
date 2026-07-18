@@ -21,6 +21,7 @@ import {
   CommandList,
 } from '@/shared/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/ui/popover'
+import { cn } from '@/shared/lib/utils'
 
 /** 远程筛选候选固定分页大小。 */
 const OPTION_PAGE_SIZE = 20
@@ -228,7 +229,7 @@ export function AuditFilterCombobox({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <div className="flex min-w-0 gap-1">
+      <div className="relative min-w-0 flex-1">
         <PopoverTrigger asChild>
           <Button
             type="button"
@@ -237,7 +238,7 @@ export function AuditFilterCombobox({
             role="combobox"
             aria-label={label}
             aria-expanded={open}
-            className="min-w-0 flex-1 justify-between font-normal"
+            className={cn('w-full min-w-0 justify-between font-normal', value && 'pr-16')}
           >
             <span className="truncate">{value?.label ?? emptyLabel}</span>
             <ChevronDownIcon data-icon="inline-end" />
@@ -249,9 +250,10 @@ export function AuditFilterCombobox({
             variant="ghost"
             size="icon-xs"
             aria-label={`清空${label}`}
+            className="absolute top-1/2 right-7 -translate-y-1/2 text-muted-foreground"
             onClick={clearOption}
           >
-            <XIcon />
+            <XIcon data-icon="inline-start" />
           </Button>
         )}
       </div>
