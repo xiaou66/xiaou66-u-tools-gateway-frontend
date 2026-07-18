@@ -403,7 +403,7 @@ function RangeInputGroup({
   }
 
   return (
-    <InputGroup ref={ref} data-disabled={disabled || undefined}>
+    <InputGroup ref={ref} className="max-w-2xl" data-disabled={disabled || undefined}>
       <InputGroupInput
         id={`${id}-start`}
         type="text"

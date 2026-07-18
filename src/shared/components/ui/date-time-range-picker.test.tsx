@@ -234,6 +234,13 @@ describe('DateTimeRangePicker', () => {
     expect(screen.getAllByRole('grid')).toHaveLength(2)
   })
 
+  /** 范围字段在小屏占满容器，桌面不得横跨整个筛选面板。 */
+  it('限制范围字段的桌面最大宽度', () => {
+    render(<TestHost />)
+    const start = screen.getByRole('textbox', { name: '调用时间开始' })
+    expect(start.closest('[data-slot="input-group"]')).toHaveClass('max-w-2xl')
+  })
+
   /** 禁用态阻止编辑和打开，自定义空快捷项隐藏快捷区。 */
   it('支持禁用态和隐藏快捷范围', async () => {
     const user = userEvent.setup()
