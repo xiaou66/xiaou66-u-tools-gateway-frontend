@@ -7,9 +7,10 @@
 import { useState } from 'react'
 import type { SystemAuditEventOption, SystemAuditPageRequest, SystemUserOption } from '@/features/system-access/types'
 import { Button } from '@/shared/components/ui/button'
+import { DateTimeRangePicker } from '@/shared/components/ui/date-time-range-picker'
 import { Field, FieldGroup, FieldLabel } from '@/shared/components/ui/field'
-import { Input } from '@/shared/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select'
+import type { DateTimeRangeValue } from '@/shared/lib/date-time-range'
 import { SystemAuditOperatorSelect } from './SystemAuditOperatorSelect'
 
 /** 不包含分页字段的筛选值。 */
@@ -32,8 +33,7 @@ export type SystemAuditFiltersProps = {
 /** 渲染系统审计组合筛选。 */
 export function SystemAuditFilters(props: SystemAuditFiltersProps) {
   const { eventOptions, showOperator, onSubmit, onReset, onContractError } = props
-  const [startTime, setStartTime] = useState('')
-  const [endTime, setEndTime] = useState('')
+  const [timeRange, setTimeRange] = useState<DateTimeRangeValue>({})
   const [operator, setOperator] = useState<SystemUserOption | null>(null)
   const [resetVersion, setResetVersion] = useState(0)
   const [eventType, setEventType] = useState('all')
@@ -41,9 +41,7 @@ export function SystemAuditFilters(props: SystemAuditFiltersProps) {
 
   /** 仅向页面提交后端可接受的非空筛选。 */
   const submit = () => {
-    const filters: SystemAuditFiltersValue = {}
-    if (startTime) filters.startTime = startTime
-    if (endTime) filters.endTime = endTime
+    const filters: SystemAuditFiltersValue = { ...timeRange }
     if (showOperator && operator) filters.operatorUserId = operator.id
     if (eventType !== 'all') filters.eventType = eventType
     if (resultStatus !== 'all') filters.resultStatus = resultStatus as 'SUCCESS' | 'FAILED'
@@ -52,8 +50,7 @@ export function SystemAuditFilters(props: SystemAuditFiltersProps) {
 
   /** 同步清空可见字段，并通知页面立即读取第一页。 */
   const reset = () => {
-    setStartTime('')
-    setEndTime('')
+    setTimeRange({})
     setOperator(null)
     setResetVersion((version) => version + 1)
     setEventType('all')
@@ -63,8 +60,16 @@ export function SystemAuditFilters(props: SystemAuditFiltersProps) {
 
   return (
     <FieldGroup className="rounded-lg border p-4 md:grid md:grid-cols-4">
-      <Field><FieldLabel htmlFor="audit-start-time">开始时间</FieldLabel><Input id="audit-start-time" type="datetime-local" value={startTime} onChange={(event) => setStartTime(event.target.value)} /></Field>
-      <Field><FieldLabel htmlFor="audit-end-time">结束时间</FieldLabel><Input id="audit-end-time" type="datetime-local" value={endTime} onChange={(event) => setEndTime(event.target.value)} /></Field>
+      <Field className="md:col-span-2">
+        <FieldLabel htmlFor="system-audit-time-start">发生时间</FieldLabel>
+        <DateTimeRangePicker
+          id="system-audit-time"
+          aria-label="发生时间"
+          precision="minute"
+          value={timeRange}
+          onValueChange={setTimeRange}
+        />
+      </Field>
       {showOperator && (
         <Field>
           <FieldLabel htmlFor="audit-operator">操作者</FieldLabel>

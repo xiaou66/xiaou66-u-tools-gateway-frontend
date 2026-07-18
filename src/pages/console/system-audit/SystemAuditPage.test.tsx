@@ -103,8 +103,9 @@ describe('SystemAuditPage', () => {
     await actor.click(screen.getByRole('button', { name: '下一页' }))
     await waitFor(() => expect(mockedPageLogs).toHaveBeenLastCalledWith({ pageNo: 2, pageSize: 20 }))
 
-    await actor.type(screen.getByLabelText('开始时间'), '2026-07-12T10:00')
-    await actor.type(screen.getByLabelText('结束时间'), '2026-07-13T10:00')
+    await actor.type(screen.getByRole('textbox', { name: '发生时间开始' }), '2026-07-12 10:00')
+    await actor.type(screen.getByRole('textbox', { name: '发生时间结束' }), '2026-07-13 10:00')
+    await actor.click(screen.getByRole('button', { name: '确定时间范围' }))
     await actor.click(screen.getByRole('combobox', { name: '操作者' }))
     await actor.click(await screen.findByRole('option', { name: 'admin（管理员）' }))
     await actor.click(screen.getByRole('combobox', { name: '事件类型' }))
@@ -185,8 +186,12 @@ describe('SystemAuditPage', () => {
     await actor.click(await screen.findByRole('option', { name: '创建用户' }))
     await actor.click(screen.getByRole('combobox', { name: '结果状态' }))
     await actor.click(await screen.findByRole('option', { name: '成功' }))
+    await actor.type(screen.getByRole('textbox', { name: '发生时间开始' }), '2026-07-12 10:00')
+    await actor.click(screen.getByRole('button', { name: '确定时间范围' }))
     await actor.click(screen.getByRole('button', { name: '重置' }))
 
+    expect(screen.getByRole('textbox', { name: '发生时间开始' })).toHaveValue('')
+    expect(screen.getByRole('textbox', { name: '发生时间结束' })).toHaveValue('')
     await waitFor(() => expect(mockedPageLogs).toHaveBeenLastCalledWith({ pageNo: 1, pageSize: 20 }))
   })
 
