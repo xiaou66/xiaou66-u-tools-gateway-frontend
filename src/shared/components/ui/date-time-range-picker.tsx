@@ -159,6 +159,7 @@ export function DateTimeRangePicker({
   const anchor = useRef<HTMLDivElement | null>(null)
   const lastTrigger = useRef<HTMLElement | null>(null)
   const restoreFocus = useRef(true)
+  const restoringFocus = useRef(false)
   const committedDraft = useRef(initialDraft)
   const previousPrecision = useRef(precision)
   const externalValue = useMemo(
@@ -198,7 +199,7 @@ export function DateTimeRangePicker({
 
   /** 每次打开都从最新已确认值开始新事务。 */
   const openEditor = (trigger: HTMLElement) => {
-    if (disabled) return
+    if (disabled || restoringFocus.current) return
     lastTrigger.current = trigger
     if (open) return
     setDraft(committedDraft.current)
@@ -264,7 +265,11 @@ export function DateTimeRangePicker({
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
-            if (restoreFocus.current) lastTrigger.current?.focus()
+            if (restoreFocus.current) {
+              restoringFocus.current = true
+              lastTrigger.current?.focus()
+              restoringFocus.current = false
+            }
             restoreFocus.current = true
           }}
         >

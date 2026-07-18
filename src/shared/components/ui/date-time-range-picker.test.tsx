@@ -111,7 +111,9 @@ describe('DateTimeRangePicker', () => {
     await user.click(screen.getByRole('button', { name: '取消时间范围' }))
     expect(start).toHaveValue('2026-07-18 08:00')
     expect(start).toHaveFocus()
+    expect(screen.queryByLabelText('调用时间选择器')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '打开调用时间选择器' }))
+    expect(screen.getByLabelText('调用时间选择器')).toBeInTheDocument()
     await user.clear(start)
     await user.type(start, '2026-07-18 10:00')
     await user.click(screen.getByRole('button', { name: '确定时间范围' }))
@@ -245,7 +247,7 @@ describe('DateTimeRangePicker', () => {
     expect(screen.queryByRole('button', { name: '今天' })).not.toBeInTheDocument()
   })
 
-  /** Enter 确认必须只调用一次公开提交回调。 */
+  /** 点击确定必须只提交一次，并在焦点恢复后保持关闭。 */
   it('每次确定只提交一次', async () => {
     const user = userEvent.setup()
     const onValueChange = vi.fn()
@@ -257,8 +259,9 @@ describe('DateTimeRangePicker', () => {
       />,
     )
     await user.type(screen.getByRole('textbox', { name: '单次提交时间开始' }), '2026-07-18 09:30')
-    await user.keyboard('{Enter}')
+    await user.click(screen.getByRole('button', { name: '确定时间范围' }))
     expect(onValueChange).toHaveBeenCalledTimes(1)
     expect(onValueChange).toHaveBeenCalledWith({ startTime: '2026-07-18T09:30' })
+    expect(screen.queryByLabelText('单次提交时间选择器')).not.toBeInTheDocument()
   })
 })
