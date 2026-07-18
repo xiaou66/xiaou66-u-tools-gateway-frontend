@@ -5,16 +5,18 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getAuditLog, pageAuditLogs } from '@/features/ai-config/api/auditLogs'
+import { getAuditLog, pageAuditFilterOptions, pageAuditLogs } from '@/features/ai-config/api/auditLogs'
 import type { AuditLog } from '@/features/ai-config/types'
 import { AuditLogsPage } from './AuditLogsPage'
 
 vi.mock('@/features/ai-config/api/auditLogs', () => ({
   getAuditLog: vi.fn(),
+  pageAuditFilterOptions: vi.fn(),
   pageAuditLogs: vi.fn(),
 }))
 
 const mockedGetAuditLog = vi.mocked(getAuditLog)
+const mockedPageAuditFilterOptions = vi.mocked(pageAuditFilterOptions)
 const mockedPageAuditLogs = vi.mocked(pageAuditLogs)
 
 /** 构造不包含凭证正文的审计记录。 */
@@ -53,6 +55,10 @@ describe('AuditLogsPage', () => {
   beforeEach(() => {
     mockedPageAuditLogs.mockResolvedValue({ list: [auditLog()], total: 41 })
     mockedGetAuditLog.mockResolvedValue(auditLog())
+    mockedPageAuditFilterOptions.mockResolvedValue({
+      list: [{ value: 'context7', label: 'context7' }],
+      total: 1,
+    })
   })
 
   /** 翻页必须发送 pageNo，修改筛选后必须回到第一页。 */
@@ -67,7 +73,8 @@ describe('AuditLogsPage', () => {
     await user.type(screen.getByRole('textbox', { name: '调用时间开始' }), '2026-07-12 10:00')
     await user.type(screen.getByRole('textbox', { name: '调用时间结束' }), '2026-07-13 10:00')
     await user.click(screen.getByRole('button', { name: '确定时间范围' }))
-    await user.type(screen.getByLabelText('工具名称'), 'context7')
+    await user.click(screen.getByRole('combobox', { name: '工具名称' }))
+    await user.click(await screen.findByRole('option', { name: 'context7' }))
     await user.click(screen.getByRole('button', { name: '查询' }))
     await waitFor(() => expect(mockedPageAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({
       pageNo: 1,

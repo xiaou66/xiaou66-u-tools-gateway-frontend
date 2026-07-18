@@ -37,6 +37,8 @@ export type AuditFilterDependencies = Pick<
 
 /** Audit Log 远程筛选组合框属性。 */
 export type AuditFilterComboboxProps = {
+  /** 触发按钮稳定 ID。 */
+  id?: string
   /** 候选字段。 */
   field: AuditFilterField
   /** 控件可访问名称。 */
@@ -199,6 +201,7 @@ function useAuditFilterOptions({
 
 /** 渲染支持远程搜索和滚动分页的单选组合框。 */
 export function AuditFilterCombobox({
+  id,
   field,
   label,
   emptyLabel,
@@ -229,6 +232,7 @@ export function AuditFilterCombobox({
         <PopoverTrigger asChild>
           <Button
             type="button"
+            id={id}
             variant="outline"
             role="combobox"
             aria-label={label}

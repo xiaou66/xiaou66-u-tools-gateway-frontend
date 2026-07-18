@@ -20,5 +20,24 @@ window.matchMedia = vi.fn().mockImplementation((query: string) => ({
   dispatchEvent: vi.fn(),
 }))
 
+/** jsdom 不实现 ResizeObserver，Command 和响应式页面只需要其观察生命周期。 */
+vi.stubGlobal('ResizeObserver', class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+})
+
+/** jsdom 不实现 Pointer Capture，Radix Select 打开菜单时需要这些空实现。 */
+if (!HTMLElement.prototype.hasPointerCapture) {
+  HTMLElement.prototype.hasPointerCapture = () => false
+  HTMLElement.prototype.setPointerCapture = () => {}
+  HTMLElement.prototype.releasePointerCapture = () => {}
+}
+
+/** jsdom 不实现滚动 API，Radix Select 聚焦候选时只需要可调用的空实现。 */
+if (!HTMLElement.prototype.scrollIntoView) {
+  HTMLElement.prototype.scrollIntoView = () => {}
+}
+
 /** 每个测试后清理 Portal 和路由树，避免抽屉内容泄漏到后续用例。 */
 afterEach(() => cleanup())
