@@ -77,27 +77,27 @@ git commit -m "修复日期范围确认后重复打开"
 
 **Interfaces:**
 - Consumes: shadcn `Button` 的 `xs` 尺寸、`Field` 的 `horizontal` 方向和 Calendar 局部 CSS 变量。
-- Produces: 最大宽度约 `42rem` 的桌面双月弹层，以及不超过视口宽度的窄屏单月弹层。
+- Produces: 按内容实际宽度收缩的桌面双月弹层，以及不超过视口宽度的窄屏单月弹层。
 
 - [ ] **Step 1: 收紧弹层和内容区**
 
 将 PopoverContent 改为更窄的局部宽度和内边距：
 
 ```tsx
-className="max-h-[calc(100vh-1rem)] w-[min(calc(100vw-1rem),42rem)] overflow-y-auto p-2"
+className="max-h-[calc(100vh-2rem)] w-fit max-w-[calc(100vw-2rem)] overflow-y-auto p-3"
 ```
 
-将内容主间距改为 `gap-2`，快捷区桌面宽度改为 `lg:w-24`，快捷按钮使用 `size="xs"`。
+内部控件保持原尺寸，只移除固定外壳宽度造成的左右空白。
 
 - [ ] **Step 2: 收紧日历和时间编辑区**
 
 Calendar 仅在该调用点覆盖局部尺寸：
 
 ```tsx
-className="mx-auto p-1 [--cell-size:--spacing(6)]"
+className="self-center lg:self-start"
 ```
 
-时间字段使用 `orientation="horizontal"`，标签与输入同一行；字段组和底部操作区使用 `gap-2`，清空、取消、确定按钮使用现有 `xs` 变体。
+移除桌面 Calendar 的自动水平外边距，防止剩余宽度被分配到日历两侧；时间字段、间距和操作按钮恢复原有布局与尺寸。
 
 - [ ] **Step 3: 运行组件与完整验证**
 
